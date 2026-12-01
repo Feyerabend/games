@@ -124,6 +124,8 @@ details p { color: #9fb6c8; margin: 6px 0 2px; }
   </aside>
 </div>
 
+<!-- The module as base64 (built by make), so the page runs from file:// too. -->
+<script src="tradrymd.wasm.js"></script>
 <script>
 (async function () {
   const IN = { UP: 1, DOWN: 2, LEFT: 4, RIGHT: 8, ROLL_L: 16, ROLL_R: 32, FAST: 64, SLOW: 128, FIRE: 256 };
@@ -140,18 +142,18 @@ details p { color: #9fb6c8; margin: 6px 0 2px; }
 
   let w;
   try {
-    const res = fetch('tradrymd.wasm');
     let inst;
-    try {
-      inst = await WebAssembly.instantiateStreaming(res, {});
-    } catch (e) {
+    if (window.TRADRYMD_WASM) {
+      const bytes = Uint8Array.from(atob(window.TRADRYMD_WASM), c => c.charCodeAt(0));
+      inst = await WebAssembly.instantiate(bytes, {});
+    } else {
       const buf = await (await fetch('tradrymd.wasm')).arrayBuffer();
       inst = await WebAssembly.instantiate(buf, {});
     }
     w = inst.instance.exports;
     window.tradrymd = w; // the exports, for poking at from the console
   } catch (e) {
-    fail('Could not load tradrymd.wasm. Build it with "make", then serve this folder over http ("make serve") rather than opening the file directly.');
+    fail('Could not load the game module. Run "make" in this folder to build tradrymd.wasm and tradrymd.wasm.js.');
     return;
   }
 

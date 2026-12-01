@@ -32,14 +32,16 @@ module is about 25 KB.
 ## Build and run
 
 ```
-make            # tradrymd.wasm and the native test program
+make            # tradrymd.wasm, tradrymd.wasm.js and the native test program
 make test       # run the tests natively
-make serve      # http://localhost:8000/
 ```
 
-The page loads the module with `fetch()`, so it has to be served over http
-rather than opened as a file. You need a clang that can target `wasm32`
-(Apple's clang can) and `wasm-ld` (`brew install lld` or LLVM).
+Then open `index.html`; a double-click is enough. Browsers will not
+`fetch()` a file from disk, so `make` also writes the module as base64 into
+`tradrymd.wasm.js`, which the page loads with an ordinary `<script>` tag.
+Both built files are checked in, so playing needs no compiler. To build,
+you need a clang that can target `wasm32` (Apple's clang can) and `wasm-ld`
+(`brew install lld` or LLVM).
 
 Keys: arrows pitch and yaw, `A` `D` roll, `W` `S` throttle, space fires,
 `I` inverts pitch, `Enter` starts or replays the sector, `N` makes a new
