@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stollgång</title>
+<style>
+:root {
+  --bg: #050403;
+  --fg: #e6dccb;
+  --dim: #8a7f6c;
+  --panel: #0b0907;
+  --rule: #2a241b;
+  --accent: #ffc861;
+}
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
+  font: 13px/1.45 ui-monospace, "SF Mono", Menlo, Consolas, monospace; overflow: hidden; }
+#wrap { display: flex; height: 100%; }
+#screen { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; position: relative; }
+canvas { display: block; }
+#panel { width: 330px; flex: none; border-left: 1px solid var(--rule); background: var(--panel);
+  overflow-y: auto; padding: 14px 16px 24px; box-sizing: border-box; }
+#panel.hidden { display: none; }
+h1 { font-size: 15px; margin: 0 0 2px; letter-spacing: .08em; }
+h2 { font-size: 11px; margin: 18px 0 6px; color: var(--dim); letter-spacing: .12em; text-transform: uppercase; font-weight: 600; }
+.sub { color: var(--dim); margin: 0 0 6px; }
+label.t { display: flex; gap: 8px; align-items: baseline; padding: 2px 0; cursor: pointer; }
+label.t input { accent-color: var(--accent); }
+kbd { color: var(--accent); font: inherit; }
+table { border-collapse: collapse; width: 100%; }
+td { padding: 1px 0; }
+td.n { text-align: right; color: var(--accent); font-variant-numeric: tabular-nums; }
+.row { display: flex; gap: 6px; align-items: center; }
+.row input[type=number] { flex: 1; min-width: 0; background: #000; color: var(--fg); border: 1px solid var(--rule);
+  font: inherit; padding: 3px 6px; }
+input[type=range] { flex: 1; accent-color: var(--accent); }
+button { background: #17120c; color: var(--fg); border: 1px solid var(--rule); font: inherit;
+  padding: 3px 9px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+details { border-top: 1px solid var(--rule); padding: 6px 0; }
+summary { cursor: pointer; }
+details p { color: #b8ab95; margin: 6px 0 2px; }
+#err { position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+  text-align: center; padding: 24px; color: #ff8a5c; }
+@media (max-width: 760px) {
+  #wrap { flex-direction: column; }
+  #panel { width: auto; height: 42%; border-left: 0; border-top: 1px solid var(--rule); }
+}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="screen">
+    <canvas id="c"></canvas>
+    <div id="err"></div>
+  </div>
+  <aside id="panel">
+    <h1>STOLLGÅNG</h1>
+    <p class="sub">A roguelike in C, compiled to WebAssembly. The module fills an 80 × 24 screen of characters, as on a terminal; this page only paints it. <kbd>?</kbd> hides this panel.</p>
+
+    <h2>Mine</h2>
+    <div class="row">
+      <input id="seed" type="number" min="0" max="999999" aria-label="Mine number">
+      <button id="load">Load</button>
+      <button id="rand">New</button>
+    </div>
+    <p class="sub">One number makes all eight levels. Each level has its own generator, so it comes out the same whatever you did above it.</p>
+
+    <h2>Watch this level being made</h2>
+    <div class="row">
+      <button id="play">▶</button>
+      <input id="stage" type="range" min="0" max="5" value="5" aria-label="Generation stage">
+    </div>
+    <p class="sub" id="stagename">Drag to step through the generator. Any key goes back to playing.</p>
+
+    <h2>Overlays</h2>
+    <label class="t"><input type="checkbox" data-bit="1"><span><kbd>1</kbd> reveal the level</span></label>
+    <label class="t"><input type="checkbox" data-bit="2"><span><kbd>2</kbd> shadowcasting: examined, visible</span></label>
+    <label class="t"><input type="checkbox" data-bit="4"><span><kbd>3</kbd> Dijkstra map: distance to you</span></label>
+    <label class="t"><input type="checkbox" data-bit="8"><span><kbd>4</kbd> flee map</span></label>
+    <label class="t"><input type="checkbox" data-bit="16"><span><kbd>5</kbd> explore map</span></label>
+    <label class="t"><input type="checkbox" data-bit="32"><span><kbd>6</kbd> generator layer</span></label>
+
+    <h2>This turn</h2>
+    <table>
+      <tr><td>cells examined by shadowcasting</td><td class="n" id="s0"></td></tr>
+      <tr><td>cells visible</td><td class="n" id="s1"></td></tr>
+      <tr><td>lamp radius</td><td class="n" id="s7"></td></tr>
+      <tr><td>cells searched for the maps</td><td class="n" id="s2"></td></tr>
+      <tr><td>sweeps to settle the flee map</td><td class="n" id="s3"></td></tr>
+      <tr><td>monsters awake / on level</td><td class="n" id="s4"></td></tr>
+      <tr><td>turn</td><td class="n" id="s6"></td></tr>
+    </table>
+
+    <h2>How it works</h2>
+    <details open><summary>Two generators, in stages</summary>
+      <p><b>Rooms.</b> The level is split in two, and each half again, into a binary tree (BSP). Each leaf gets a room, and every split is bridged by a corridor between a room on each side, so all rooms are connected by construction. Two extra corridors add loops.</p>
+      <p><b>Caves.</b> Random rock (45%), smoothed by a cellular automaton: a cell becomes rock when five of the nine around it are. Flood fill then finds the separate caves; specks are filled and the rest are tunnelled to the largest.</p>
+      <p>Stopping a generator early leaves every random draw before that point unchanged, which is how the slider can show the stages of the very level you are on.</p>
+    </details>
+    <details><summary>Ladders by Dijkstra map</summary>
+      <p>The ladder up goes on a random floor cell. A distance map from it is then computed, and the ladder down goes on the cell with the largest number: the longest walk on the level.</p>
+    </details>
+    <details><summary>Recursive shadowcasting</summary>
+      <p>The view is cut into eight octants, each scanned row by row outward while a range of open slopes is kept. A wall narrows the range and hands the rest to a recursive call. Cells in shadow are never looked at: in a corridor only a few dozen of the 289 cells around you are touched. The lamp's oil sets the radius.</p>
+    </details>
+    <details><summary>Dijkstra maps</summary>
+      <p>Each turn, a breadth-first search from you numbers every cell with its distance. A monster steps to its lowest neighbour, like water running downhill, and no monster needs a path of its own.</p>
+      <p><b>Flee.</b> Multiply the map by −1.2 and settle it again with sweeps. Downhill now leads away, and toward open ground rather than into the nearest dead end. Wounded goblins use it. The sweeps alternate forward and backward: about 6 a turn, where one direction alone takes about 50.</p>
+      <p><b>Explore.</b> Distance to the nearest known floor next to something unseen. <kbd>x</kbd> walks downhill on it until something happens.</p>
+    </details>
+    <details><summary>Energy for speed</summary>
+      <p>Every turn each monster gains its speed in energy and acts once per 100. Bats (200) act twice for each of your turns; trolls (60) skip two turns in five.</p>
+    </details>
+
+    <h2>Keys</h2>
+    <table>
+      <tr><td>move / attack</td><td class="n">arrows, h j k l</td></tr>
+      <tr><td>diagonals</td><td class="n">y u b n, numpad</td></tr>
+      <tr><td>wait</td><td class="n">. or numpad 5</td></tr>
+      <tr><td>explore</td><td class="n">x</td></tr>
+      <tr><td>drink a draught</td><td class="n">q</td></tr>
+      <tr><td>ladder down / up</td><td class="n">&gt; &lt;</td></tr>
+      <tr><td>start / same mine again</td><td class="n">enter</td></tr>
+      <tr><td>another mine</td><td class="n">N (shift)</td></tr>
+    </table>
+  </aside>
+</div>
+
+<!-- The module as base64 (built by make), so the page runs from file:// too. -->
+<script src="stollgang.wasm.js"></script>
+<script>
+(async function () {
+  const K = { N: 0, NE: 1, E: 2, SE: 3, S: 4, SW: 5, W: 6, NW: 7, WAIT: 8, DOWN: 9, UP: 10, QUAFF: 11, EXPLORE: 12, START: 13 };
+  const ROWS = 24, COLS = 80;
+
+  // Palette by the C enum, then a heat ramp (16), region hues (16), and two FOV tints.
+  const PAL = ['#000000', '#3b352c', '#9a8f7c', '#efe6d4', '#ffd75f', '#ff5f5f', '#6fd96f', '#6f8fff',
+               '#5fd7d7', '#d77fd7', '#ff9a3c', '#b48a5a', '#c9a56b', '#55473a', '#6f6658', '#000000'];
+  for (let i = 0; i < 16; i++) PAL[16 + i] = `hsl(${(i * 15)}, 70%, ${30 - i * 0.8}%)`;
+  for (let i = 0; i < 16; i++) PAL[32 + i] = `hsl(${(i * 137) % 360}, 45%, 20%)`;
+  PAL[48] = '#14213a';
+  PAL[49] = '#3a3010';
+
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const err = document.getElementById('err');
+
+  let w;
+  try {
+    let inst;
+    if (window.STOLLGANG_WASM) {
+      const bytes = Uint8Array.from(atob(window.STOLLGANG_WASM), c => c.charCodeAt(0));
+      inst = await WebAssembly.instantiate(bytes, {});
+    } else {
+      const buf = await (await fetch('stollgang.wasm')).arrayBuffer();
+      inst = await WebAssembly.instantiate(buf, {});
+    }
+    w = inst.instance.exports;
+    window.stollgang = w; // the exports, for poking at from the console
+  } catch (e) {
+    err.style.display = 'flex';
+    err.textContent = 'Could not load the game module. Run "make" in this folder to build stollgang.wasm and stollgang.wasm.js.';
+    return;
+  }
+
+  // ---- painting the 80 x 24 cells ----
+  let cw = 8, ch = 16, dpr = 1, font = '';
+  function layout() {
+    const box = document.getElementById('screen');
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const availW = box.clientWidth - 16, availH = box.clientHeight - 16;
+    // Monospace glyphs are about 0.6 em wide; rows are 1.25 em.
+    let size = Math.floor(Math.min(availW / (COLS * 0.6), availH / (ROWS * 1.25)));
+    size = Math.max(8, Math.min(size, 28));
+    font = `${size * dpr}px ui-monospace, "SF Mono", Menlo, Consolas, monospace`;
+    ctx.font = font;
+    cw = Math.ceil(ctx.measureText('M').width);
+    ch = Math.ceil(size * 1.25 * dpr);
+    canvas.width = cw * COLS;
+    canvas.height = ch * ROWS;
+    canvas.style.width = (cw * COLS / dpr) + 'px';
+    canvas.style.height = (ch * ROWS / dpr) + 'px';
+    paint();
+  }
+
+  function paint() {
+    const base = w.screen();
+    const glyph = new Uint16Array(w.memory.buffer, base, ROWS * COLS * 2);
+    const bytes = new Uint8Array(w.memory.buffer, base, ROWS * COLS * 4);
+    ctx.fillStyle = '#050403';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.font = font;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+    for (let i = 0; i < ROWS * COLS; i++) {
+      const c = glyph[i * 2], fg = bytes[i * 4 + 2], bg = bytes[i * 4 + 3];
+      const x = (i % COLS) * cw, y = ((i / COLS) | 0) * ch;
+      if (bg) { ctx.fillStyle = PAL[bg]; ctx.fillRect(x, y, cw, ch); }
+      if (c > 32) {
+        ctx.fillStyle = PAL[fg] || '#fff';
+        ctx.fillText(String.fromCharCode(c), x + cw / 2, y + ch / 2 + dpr);
+      }
+    }
+    updatePanel();
+  }
+
+  // ---- panel ----
+  const seedBox = document.getElementById('seed');
+  const stage = document.getElementById('stage');
+  const stageName = document.getElementById('stagename');
+  let debug = 0, playing = null;
+
+  function stageCount() { return w.preview(-1); }
+  function resetStage() {
+    stopPlay();
+    const n = stageCount();
+    stage.max = n;
+    stage.value = n;
+    stageName.textContent = `${n} stages for this level. Drag to step through; any key goes back to playing.`;
+  }
+  function showStage(s) {
+    const n = +stage.max;
+    if (s >= n) { w.preview(-1); stageName.textContent = 'Live: the level as you are playing it.'; }
+    else { w.preview(s); stageName.textContent = `Stage ${s + 1} of ${n}.`; }
+    paint();
+  }
+  stage.addEventListener('input', () => { stopPlay(); showStage(+stage.value); });
+  function stopPlay() { if (playing) { clearInterval(playing); playing = null; } document.getElementById('play').textContent = '▶'; }
+  document.getElementById('play').onclick = () => {
+    if (playing) { stopPlay(); return; }
+    const n = stageCount();
+    stage.max = n;
+    let s = 0;
+    showStage(0); stage.value = 0;
+    document.getElementById('play').textContent = '■';
+    playing = setInterval(() => {
+      s++;
+      stage.value = s;
+      showStage(s);
+      if (s >= n) stopPlay();
+    }, 900);
+  };
+
+  function loadSeed(s) {
+    s = (Math.abs(Math.floor(Number(s))) || 0) % 1000000;
+    seedBox.value = s;
+    try { history.replaceState(null, '', '#' + s); } catch (e) {}
+    w.init(s);
+    w.debug(debug);
+    resetStage();
+    paint();
+  }
+  document.getElementById('load').onclick = () => loadSeed(seedBox.value);
+  document.getElementById('rand').onclick = () => loadSeed(Math.random() * 1e6);
+
+  function setDebug(bits) {
+    debug = bits;
+    w.debug(debug);
+    document.querySelectorAll('[data-bit]').forEach(b => { b.checked = !!(debug & +b.dataset.bit); });
+    paint();
+  }
+  document.querySelectorAll('[data-bit]').forEach(b =>
+    b.addEventListener('change', () => setDebug(debug ^ +b.dataset.bit)));
+
+  const statIds = [0, 1, 2, 3, 6, 7];
+  function updatePanel() {
+    for (const i of statIds) document.getElementById('s' + i).textContent = w.stat(i);
+    document.getElementById('s4').textContent = w.stat(4) + ' / ' + w.stat(5);
+  }
+
+  // ---- keys ----
+  const BY_KEY = {
+    ArrowUp: K.N, ArrowDown: K.S, ArrowLeft: K.W, ArrowRight: K.E,
+    k: K.N, j: K.S, h: K.W, l: K.E, y: K.NW, u: K.NE, b: K.SW, n: K.SE,
+    Home: K.NW, PageUp: K.NE, End: K.SW, PageDown: K.SE,
+    '.': K.WAIT, x: K.EXPLORE, q: K.QUAFF, '>': K.DOWN, '<': K.UP, Enter: K.START,
+  };
+  const BY_CODE = {
+    Numpad8: K.N, Numpad9: K.NE, Numpad6: K.E, Numpad3: K.SE, Numpad2: K.S,
+    Numpad1: K.SW, Numpad4: K.W, Numpad7: K.NW, Numpad5: K.WAIT, NumpadEnter: K.START,
+  };
+  addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT' && e.target.type === 'number') return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.code.startsWith('Digit')) {
+      const d = +e.code.slice(5);
+      if (d >= 1 && d <= 6) { setDebug(debug ^ (1 << (d - 1))); e.preventDefault(); }
+      return;
+    }
+    if (e.key === '?') { document.getElementById('panel').classList.toggle('hidden'); layout(); return; }
+    if (e.key === 'N') { loadSeed(Math.random() * 1e6); return; }
+    let k = e.code in BY_CODE ? BY_CODE[e.code] : BY_KEY[e.key];
+    if (k === undefined) return;
+    e.preventDefault();
+    const depth = w.depth();
+    stopPlay();
+    w.key(k);
+    if (w.depth() !== depth || k === K.START) resetStage();
+    else { stage.value = stage.max; stageName.textContent = 'Live: the level as you are playing it.'; }
+    paint();
+  });
+
+  new ResizeObserver(layout).observe(document.getElementById('screen'));
+  loadSeed(location.hash.length > 1 ? location.hash.slice(1) : 1980);
+  layout();
+})();
+</script>
+</body>
+</html>
