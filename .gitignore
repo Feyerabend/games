@@ -1,4 +1,5 @@
 tradrymd/test_core
 stollgang/test_core
+kvarter/test_core
 *.o
 .DS_Store

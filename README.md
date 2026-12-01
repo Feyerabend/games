@@ -7,6 +7,7 @@ methods are the inheritance, while the names, shapes and rules are new.
 | game | technique | written in |
 | --- | --- | --- |
 | [Trådrymd](tradrymd/) | wireframe 3D: hidden lines by back-face culling, orientation without trigonometry, near-plane clipping, a 3-torus sector from one seed | C → WebAssembly |
+| [Kvarter](kvarter/) | isometric city simulation: a software rasterizer with the painter's algorithm and an ID buffer for picking; flood-filled power, commute by BFS, traffic as flow, pollution as diffusion; day and night | C → WebAssembly |
 | [Stollgång](stollgang/) | roguelike: BSP rooms and cellular-automaton caves shown stage by stage, recursive shadowcasting, Dijkstra maps for chasing, fleeing and exploring | C → WebAssembly |
 
 Every game opens by double-clicking its `index.html`; the compiled module
