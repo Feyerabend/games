@@ -8,7 +8,7 @@
 </head>
 <body>
 <main>
-<p class="kicker">Chapter 8 · Trådrymd</p>
+<p class="kicker">Chapter 9 · Trådrymd</p>
 <h1>Lines, normals and seeds</h1>
 <p class="dek">How to show a solid object in 3D when all you can draw is lines, how to turn it without trigonometry, and how to fit a universe in a few bytes.</p>
 
@@ -38,7 +38,7 @@ screen y = centre y − F · y / z</code></pre>
     <label><input type="checkbox" id="tidy" checked> tidy the axes</label>
     <button type="button" id="spin">pause</button>
   </div>
-  <figcaption><b>Figure 8.1.</b> A rock in wireframe, turned by small-angle steps. With back faces hidden, the edges between two faces turned away from you disappear, and the shape reads as solid. Untick <em>tidy the axes</em> to stop the correction described below: the rock slowly grows and shears as the error builds up. <span id="err"></span></figcaption>
+  <figcaption><b>Figure 9.1.</b> A rock in wireframe, turned by small-angle steps. With back faces hidden, the edges between two faces turned away from you disappear, and the shape reads as solid. Untick <em>tidy the axes</em> to stop the correction described below: the rock slowly grows and shears as the error builds up. <span id="err"></span></figcaption>
 </figure>
 
 <h2>Turning without trigonometry</h2>
@@ -47,14 +47,14 @@ screen y = centre y − F · y / z</code></pre>
 <pre><code>nose' = nose + roof · t
 roof' = roof − nose · t</code></pre>
 <p>This works because for small angles, sin <i>t</i> ≈ <i>t</i> and cos <i>t</i> ≈ 1. There is no sine table and only two multiplications per component. The price is that each step is very slightly wrong: the vectors grow a little longer, by √(1 + <i>t</i>²), and drift away from right angles. After many steps the ship shears and swells.</p>
-<p>The fix is to straighten the axes now and then: make <em>nose</em> length one, remove from <em>roof</em> any part along <em>nose</em> and make it length one, then make <em>side</em> the cross product of the other two. This is <em>Gram–Schmidt</em> orthogonalisation, and it costs a few multiplications and one square root per object per frame. Untick the box in Figure 8.1 to watch what happens without it. Trådrymd has an overlay that does the same in the game, and it contains no <code>sin</code> or <code>cos</code> at all.</p>
+<p>The fix is to straighten the axes now and then: make <em>nose</em> length one, remove from <em>roof</em> any part along <em>nose</em> and make it length one, then make <em>side</em> the cross product of the other two. This is <em>Gram–Schmidt</em> orthogonalisation, and it costs a few multiplications and one square root per object per frame. Untick the box in Figure 9.1 to watch what happens without it. Trådrymd has an overlay that does the same in the game, and it contains no <code>sin</code> or <code>cos</code> at all.</p>
 
 <h2>Throwing away whole objects</h2>
 <p>Most of the world is not in view: behind you, beside you or too far away. Testing every point of every object to find that out would waste most of the frame. Instead each object gets a <em>bounding sphere</em>, the smallest ball around it. One test of the sphere's centre against the edges of the view throws out the whole object when it is wholly outside. In Trådrymd the panel counts how much work that saves.</p>
 
 <h2>A universe from a seed</h2>
 <p>Elite's galaxies were made by a generator, not drawn. Each planet's position, economy, government and name came from numbers produced by a simple rule from a few starting values. Running the rule again recreated the galaxy exactly. The whole universe cost the memory of its generator.</p>
-<p>Trådrymd does the same on a smaller scale. A sector number seeds a xorshift generator (<a href="small.html">Chapter 7</a>), which places every rock and gives each its own shape. Each rock starts as an icosahedron, a 20-sided solid, and every corner is pushed in or out at random. When a rock splits, each half gets a new random shape from the same generator. The same sector and the same keys always play out the same way, which the tests check by replaying a game twice.</p>
+<p>Trådrymd does the same on a smaller scale. A sector number seeds a xorshift generator (<a href="small.html">Chapter 8</a>), which places every rock and gives each its own shape. Each rock starts as an icosahedron, a 20-sided solid, and every corner is pushed in or out at random. When a rock splits, each half gets a new random shape from the same generator. The same sector and the same keys always play out the same way, which the tests check by replaying a game twice.</p>
 
 <h3>A world with no edge</h3>
 <p>The asteroid screen of 1979 wrapped: fly off the right edge and you appear on the left. Trådrymd's sector does the same in three dimensions. It is a cube whose opposite faces are joined, a shape mathematicians call a 3-torus. Every distance is measured the short way round. The view reaches less than half the cube, so you never see the seam, and you never see the same rock twice in one direction.</p>

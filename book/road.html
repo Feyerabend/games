@@ -8,7 +8,7 @@
 </head>
 <body>
 <main>
-<p class="kicker">Chapter 10 · Serpentin</p>
+<p class="kicker">Chapter 11 · Serpentin</p>
 <h1>The road, row by row</h1>
 <p class="dek">Arcade racers of the 1980s showed a road winding over hills toward the horizon, with no polygons and almost no 3D maths. The road is a stack of rows, and a bend is a running sum.</p>
 
@@ -31,7 +31,7 @@ road half-width on screen = w · F / z</code></pre>
     <label><input type="checkbox" id="rseg"> colour segments</label>
     <label><input type="checkbox" id="rhid"> show hidden</label>
   </div>
-  <figcaption><b>Figure 10.1.</b> A road drawn segment by segment, with no polygons. The bend slider sets how much each segment turns, and the hill slider adds a crest ahead. <em>Colour segments</em> gives each segment its own colour, so you can see near segments taking many rows and far ones a single row. <em>Show hidden</em> outlines the segments that a single number, the highest row drawn so far, rejected because they lie behind the crest.</figcaption>
+  <figcaption><b>Figure 11.1.</b> A road drawn segment by segment, with no polygons. The bend slider sets how much each segment turns, and the hill slider adds a crest ahead. <em>Colour segments</em> gives each segment its own colour, so you can see near segments taking many rows and far ones a single row. <em>Show hidden</em> outlines the segments that a single number, the highest row drawn so far, rejected because they lie behind the crest.</figcaption>
 </figure>
 
 <h2>Bends from two running sums</h2>
@@ -41,12 +41,12 @@ for each segment, near to far:
     dx += segment.turn
     x  += dx
     project the boundary at (x, z)</code></pre>
-<p>Summing twice turns a constant turn into a parabola, which is close enough to a circle for anything seen at a shallow angle. It is a small-angle approximation, like the ship rotation in <a href="lines.html">Chapter 8</a>. Seen from far off, a hairpin comes out a little wrong, as it did in the arcade, and nobody minds.</p>
+<p>Summing twice turns a constant turn into a parabola, which is close enough to a circle for anything seen at a shallow angle. It is a small-angle approximation, like the ship rotation in <a href="lines.html">Chapter 9</a>. Seen from far off, a hairpin comes out a little wrong, as it did in the arcade, and nobody minds.</p>
 <p>The background works the other way round. Mountains and clouds are infinitely far away, so the car's movement does not shift them, only its heading. They scroll sideways as the road turns, one pixel per 1/<i>F</i> of a radian, and repeat after a full circle.</p>
 
 <h2>Hills, and a depth buffer of one number</h2>
 <p>Hills add a height to each boundary, and with it a problem: a crest hides the road behind it. In general hiding things needs sorting or a depth buffer per pixel. Here one number does it. Draw the road from the nearest segment outward, and remember <code>maxy</code>, the highest screen row covered so far. A farther segment whose top edge is still below <code>maxy</code> is behind the brow, so skip it. A segment that reaches above <code>maxy</code> is drawn only from <code>maxy</code> up. Because the road is drawn near to far, every pixel is drawn once at most.</p>
-<p>Trees, signs and other cars are drawn afterwards, from far to near, each scaled by <i>F</i>/<i>z</i> (in fixed point, <a href="small.html">Chapter 7</a>). Each is clipped at the <code>maxy</code> value that applied where it stands, so a car ahead sinks behind a crest and comes back up on the other side.</p>
+<p>Trees, signs and other cars are drawn afterwards, from far to near, each scaled by <i>F</i>/<i>z</i> (in fixed point, <a href="small.html">Chapter 8</a>). Each is clipped at the <code>maxy</code> value that applied where it stands, so a car ahead sinks behind a crest and comes back up on the other side.</p>
 
 <h2>The car in the road's own frame</h2>
 <p>Since the world is drawn relative to the road, it is natural to simulate the car in the road's terms too. Serpentin keeps the car as its distance along the road <i>s</i>, its distance to the right of the centre line <i>x</i>, and the angle φ between its path and the road:</p>
@@ -56,7 +56,7 @@ dx/dt = v · sin φ</code></pre>
 <p>Here κ is the road's curvature and ω is how fast the car itself turns. Nothing pushes the car outward in a bend. The road turns under the car, and unless the tyres turn the car to match, it drifts to the outside on its own. That is what a bend feels like, and it comes out of the geometry for free. When the tyres cannot give enough sideways grip, the car slides. When a crest curves away faster than gravity can pull the car down, the car leaves the road and flies until the road comes back up to meet it.</p>
 
 <h2>Laps as bytes</h2>
-<p>With the physics at a fixed 120 ticks a second (<a href="small.html">Chapter 7</a>), a lap is a starting state and one byte per tick: the four keys, one bit each. Playing the bytes back through the same code drives the same lap to the last bit. That is how Serpentin's ghost works, and a 70-second lap fits in about 9 KB. Ghost cars are an idea from the 1990s, but the method is pure 1980s: store the inputs, not the result.</p>
+<p>With the physics at a fixed 120 ticks a second (<a href="small.html">Chapter 8</a>), a lap is a starting state and one byte per tick: the four keys, one bit each. Playing the bytes back through the same code drives the same lap to the last bit. That is how Serpentin's ghost works, and a 70-second lap fits in about 9 KB. Ghost cars are an idea from the 1990s, but the method is pure 1980s: store the inputs, not the result.</p>
 
 <div class="play"><b>SERPENTIN</b><span>Views in the game colour the segments, mark what the hills hide and paint the rivals' speed plan on the road.</span><a class="go" href="../serpentin/">play ▸</a></div>
 </main>

@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Racing the beam</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<p class="kicker">Chapter 7 · Schakt</p>
+<h1>Racing the beam</h1>
+<p class="dek">In 1977 a games console got a processor, but almost no memory and none for the picture. The program had to hand the television each line just before the beam drew it, and count every cycle to be on time.</p>
+
+<h2>Grass Valley, 1977</h2>
+<p>By 1975 Atari's engineers knew that a board of logic chips could only ever play one game. At Cyan Engineering, a small laboratory Atari had bought in Grass Valley, California, Steve Mayer and Ron Milner began work on a console that would play many, from cartridges. Jay Miner and Joe Decuir designed its chips. The project was called <em>Stella</em>. It went on sale in the autumn of 1977 as the Atari Video Computer System, and was later renamed the 2600.</p>
+<p>The aim was modest. It should play the games Atari already had in the arcades, two tanks or two paddles and a ball, and it had to be cheap enough to sell for under two hundred dollars. Every part was chosen for its price. The result stayed on sale for some fourteen years, and its programmers found ways to make it do far more than anyone had planned.</p>
+
+<h2>The limit: 128 bytes</h2>
+<p>The VCS had a processor, the MOS 6507, a cut-down 6502 running at about 1.19 million cycles a second. It had 128 bytes of RAM, in a chip that also read the joysticks and kept a timer. A cartridge held 2 or 4 kilobytes of ROM: the program and all its pictures.</p>
+<p>128 bytes is not enough to store even one line of a picture at any useful size. A frame buffer, as in <a href="counters.html">Chapter 6</a>, was out of the question. So the VCS kept the method of the logic boards, a picture made at the instant the beam needs it, and added a processor to decide what the beam should be told.</p>
+
+<h2>A picture made of registers</h2>
+<p>The video chip, the TIA, has no memory for a picture. It has a few dozen <em>registers</em>, small stores the program can write. As the beam sweeps, the chip turns whatever they hold at that instant into colour. Some of them:</p>
+<ul>
+<li><b>The playfield</b>, 20 bits that draw walls and backgrounds. Each bit is four pixels wide, so 20 bits cover half of the 160 pixels of a line. The right half shows the same 20 bits again, or the same bits mirrored.</li>
+<li><b>Two players</b>, sprites of 8 pixels, each a single byte: the pattern for the line being drawn. To draw a shape 16 lines high, the program writes 16 different bytes, one per line.</li>
+<li><b>Colours</b> for the background, the playfield and each player.</li>
+<li><b>Strobes</b>, registers whose meaning is the moment they are written. Write <code>WSYNC</code> and the processor stops until the beam reaches the start of the next line. Write <code>RESP0</code> and player 0 starts wherever the beam is now.</li>
+</ul>
+<p>Nothing persists unless the program keeps it there. If it writes the playfield once and then does nothing, every line shows the same walls all the way down. A picture that changes down the screen is the program changing the registers between lines, 192 visible lines, 60 times a second.</p>
+
+<h2>Racing the beam</h2>
+<p>The chip runs at three times the speed of the processor. A line takes 228 of the chip's colour clocks: 68 of horizontal blanking while the beam flies back, then 160 visible pixels. That is 76 processor cycles a line. A store to a register takes 3 cycles, a load from memory 3 or 4. One line holds about a dozen useful instructions, and not one more.</p>
+<p>Now take a shaft with two different walls. The left wall is in the left half of the playfield, the right wall in the right half. But the right half only repeats the left half's 20 bits. To draw two different walls, the program writes the left wall's bits before the beam reaches them, waits until the beam has drawn the left half, and then, before the beam reaches the right half, overwrites the same registers with the right wall's bits. Each register is read at a different part of the line, so each has its own window: after the beam has finished reading it for the left, before it starts reading it for the right.</p>
+
+<figure>
+  <div class="box"><canvas id="race"></canvas></div>
+  <div class="ctl">
+    <label>first mid-line write at cycle <input type="range" id="rc" min="20" max="70" value="40"></label>
+    <span id="rcv"></span>
+    <label><input type="checkbox" id="rmir"> no mid-line writes: mirror</label>
+  </div>
+  <figcaption><b>Figure 7.1.</b> A shaft of 20 lines and the one line all of them are drawn by. The left wall's bits are written before the line starts; the right wall's go into the same three registers mid-line, 6 cycles apart. The shaded bands below are the windows: each write must land inside its own. Slide the first write earlier and the beam has not finished the left half; later and it has already started the right. Only cycles 38 to 48 work for all three, eleven cycles of slack in seventy-six. Bright: rock drawn where the ROM has none; dark red: rock missing.</figcaption>
+</figure>
+
+<h2>Every cycle counted</h2>
+<p>The code that draws the visible lines is called the <em>kernel</em>. It is written with the cycle count of every instruction beside it, because the count is the position of the beam. Here is one line of the kernel in Schakt, the game in this collection, with the cycle each store lands on:</p>
+<pre><code>line:   sta WSYNC         ; wait for the next line        0
+        lda (miner),y     ; the miner's byte for this line
+        sta GRP0          ;                                8
+        lda (object),y
+        sta GRP1          ;                               16
+        lda left0  : sta PF0    ; left wall, in blanking  22
+        lda left1  : sta PF1    ;                         28
+        lda left2  : sta PF2    ;                         34
+        lda right0 : sta PF0    ; right wall, mid-line    40
+        lda right1 : sta PF1    ;                         46
+        lda right2 : sta PF2    ;                         52
+        lda rock,x : sta next   ; fetch for the next row  59
+        lda rock,x : sta next   ;                         66
+        dey : bne line          ; count the lines         71</code></pre>
+<p>That is 74 cycles with the wait. Two more instructions and the line runs into the next one: the program reaches its <code>WSYNC</code> after the line has ended, waits a whole extra line, and the picture is twice as tall as it should be. A television, which expects 262 lines, loses its hold and the picture rolls.</p>
+<p>There is no time to compute anything. The walls change every four lines, and their six bytes for the next row must be fetched from the cartridge, two bytes a line, into a buffer in RAM. The kernel reads one buffer while it fills the other. When a new row starts, swapping them through a pointer would cost two cycles on every read, which the line does not have. So the kernel exists twice in ROM, one copy with the buffers each way round, and at the end of a row it jumps to the other copy. ROM was cheaper than cycles.</p>
+
+<div class="aside"><h4>Where the rest of the game goes</h4>
+<p>Of the 262 lines in a frame, only 192 are visible. During the other 70, the vertical blanking and the <em>overscan</em> at the bottom, nothing is drawn and the program has some 5,000 cycles to itself. That is where it reads the joystick, moves things, checks what collided and prepares the bytes the kernel will need. A VCS game is two programs sharing one processor: a slow, thoughtful one in the dark, and a fast one with no time to think while the beam is on the screen.</p></div>
+
+<h2>Where to put a sprite</h2>
+<p>The players have no position register. To place one, the program strobes <code>RESP0</code> at the moment the beam is where the player should begin. The usual way is a loop that waits:</p>
+<pre><code>        ldx count       ; how many turns
+wait:   dex             ; 2 cycles
+        bne wait        ; 3 cycles: 5 a turn, 15 pixels
+        sta RESP1       ; the sprite starts here</code></pre>
+<p>Five cycles a turn is fifteen pixels, too coarse for smooth movement. So the chip has a second register, a fine move of up to 8 pixels left or right, applied when the program strobes <code>HMOVE</code> at the start of a line. Doing so has a side effect: the chip blanks the first 8 pixels of that line. Many VCS games show a row of these short black marks down the left edge, known as the <em>HMOVE comb</em>.</p>
+
+<figure>
+  <div class="box"><canvas id="pos"></canvas></div>
+  <div class="ctl">
+    <label>place the sprite at pixel <input type="range" id="px" min="20" max="148" value="77"></label>
+    <span id="pxv"></span>
+  </div>
+  <figcaption><b>Figure 7.2.</b> Placing a sprite by waiting. The loop runs some turns of 5 cycles, then the strobe lands; the sprite starts there, at one of the coarse positions 15 pixels apart (the ticks). On the next line the fine move shifts it the rest of the way, between −8 and +7 pixels. The numbers are Schakt's: the loop starts 23 cycles into the line.</figcaption>
+</figure>
+
+<p>With only two players, a game that wants more objects reuses them. As the beam goes down the screen, the program moves player 1 between bands: here it is a bat, a few dozen lines lower the same sprite is a gem somewhere else. Moving it costs a line or two, with no time left for the walls, so the bands are separated by gaps. Games that wanted more objects on the same line than the chip had sprites drew them on alternate frames, and they <em>flickered</em>.</p>
+
+<div class="aside"><h4>Programmers find the machine</h4>
+<p>The VCS's first games were simple, as planned. Then the programmers learned its timing. In 1979 four of Atari's best, David Crane, Alan Miller, Bob Whitehead and Larry Kaplan, left to found Activision, the first company to make games for someone else's console. Crane's <em>Pitfall!</em> (1982) has 255 jungle screens in a 4 KB cartridge: they are not stored, but generated in order by a counter whose bits are fed back on themselves, so that the same screen always follows the same one. Carol Shaw's <em>River Raid</em> (1982) builds its endless river the same way. The machine had not changed; the knowledge of it had.</p></div>
+
+<h2>Schakt</h2>
+<p>Schakt is a new game made this way, for an invented machine with the same limits: 128 bytes of RAM, no picture memory, a chip of a few registers, 76 cycles a line. The chip is simulated one colour clock at a time. The kernel is written in C, but every operation charges the cycles its instruction would take, so each write lands on the clock where it would land on the machine. You steer a miner down a shaft that falls faster the deeper you go, picking up gems and keeping off the rock and the bats. The shaft is 3 KB of the cartridge. The game's whole memory is 89 bytes, and the panel shows every one of them.</p>
+<p>The chip is our own and simpler than the TIA. Its playfield bits run left to right in all three registers, where the TIA reverses two of them, and its fine move is a plain signed number. The timing, the windows and the limits are the point, and those are kept.</p>
+
+<div class="play"><b>SCHAKT</b><span>View 5 shows every write on the clock where it landed. Then try the experiments: skip the mid-line writes, fetch too early, add two instructions, stop moving the sprite.</span><a class="go" href="../schakt/">play ▸</a></div>
+
+<h2>After</h2>
+<p>Racing the beam was the price of cheap memory, and memory got cheaper. The Atari 400 and 800 computers of 1979 gave their video chip a little processor of its own, which read a <em>display list</em> from memory and fed the beam without the main program's help. Consoles of the 1980s, like the NES of 1983, kept the picture as tiles in their own video memory, as in <a href="tiles.html">Chapter 13</a>, so the program only had to change what changed.</p>
+<p>But the habit did not die. Programmers on the Commodore 64 asked the chip to interrupt them at a chosen line and changed colours or sprites there, so one screen could show more than the chip was built for. Demo-makers raced the beam on these machines for decades. And the lesson stays: when the hardware is slow, the shape of the program follows the shape of the screen.</p>
+</main>
+<script src="book.js"></script>
+<script>
+// Figure 7.1: the right wall's writes, and their windows
+(function () {
+  const cv = document.getElementById('race'), W = 640, H = 350;
+  const ctx = figCanvas(cv, W, H);
+  const $ = id => document.getElementById(id);
+  const ROWS = 20, HB = 68;
+  // a shaft: left and right wall widths in playfield bits, per row
+  const walls = [];
+  for (let r = 0; r < ROWS; r++) {
+    const c = 20 + Math.round(5 * Math.sin(r * 0.35) + 2 * Math.sin(r * 0.9 + 1));
+    const g = 12 + Math.round(3 * Math.sin(r * 0.5 + 2));
+    walls.push([c - (g >> 1), 40 - (c - (g >> 1)) - g]);
+  }
+  // the three registers' bits for half a line, as on/off per playfield pixel 0..19
+  const half = (lw, rw, right) => {
+    const b = [];
+    for (let n = 0; n < 20; n++) { const m = right ? n + 20 : n; b.push(m < lw || m >= 40 - rw ? 1 : 0); }
+    return b;
+  };
+  const regOf = n => (n < 4 ? 0 : n < 12 ? 1 : 2);
+  const WIN = [[HB + 16, HB + 80], [HB + 48, HB + 96], [HB + 80, HB + 128]];   // in colour clocks
+  function draw() {
+    const C = figColors(), c = +$('rc').value, mir = $('rmir').checked;
+    const land = [0, 1, 2].map(k => 3 * (c + 6 * k));
+    const ok = land.map((l, k) => l >= WIN[k][0] && l <= WIN[k][1]);
+    const miss = [0, 1, 2].filter(k => !ok[k]).map(k => ['PF0', 'PF1', 'PF2'][k] + (land[k] < WIN[k][0] ? ' early' : ' late'));
+    $('rcv').textContent = mir ? 'mirrored' : miss.length ? miss.join(', ') : 'all three in time';
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+    const OX = 40, S = (W - OX - 20) / 160, PH = 9, OY = 12;
+    // the picture
+    for (let r = 0; r < ROWS; r++) {
+      const [lw, rw] = walls[r], L = half(lw, rw, false), R = half(lw, rw, true);
+      for (let p = 0; p < 40; p++) {
+        let on;
+        const n = p % 20, k = regOf(n), clk = HB + 4 * p;   // the clock where this pixel is drawn
+        if (mir) on = p < 20 ? L[p] : L[39 - p];
+        else on = clk >= land[k] ? R[n] : L[n];             // what the register holds when the beam reads it
+        const want = p < lw || p >= 40 - rw;
+        ctx.fillStyle = on ? (on === +want ? C.d : C.e) : (want ? '#3a1212' : '#0b0c10');
+        ctx.fillRect(OX + p * 4 * S, OY + r * PH, 4 * S - 1, PH - 1);
+      }
+    }
+    // the line's time axis
+    const Y = OY + ROWS * PH + 22, X = clk => OX + (clk - HB) * S;
+    ctx.font = '12px ui-monospace, Menlo, monospace';
+    ctx.fillStyle = C.soft;
+    ctx.fillText('pixel 0', X(HB), Y - 6); ctx.fillText('80', X(HB + 80) - 6, Y - 6); ctx.fillText('159', X(HB + 160) - 22, Y - 6);
+    ctx.strokeStyle = C.rule; ctx.beginPath(); ctx.moveTo(X(HB), Y); ctx.lineTo(X(HB + 160), Y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(X(HB + 80), OY); ctx.lineTo(X(HB + 80), Y + 92); ctx.stroke();
+    // which register each pixel reads
+    for (let p = 0; p < 40; p++) {
+      const k = regOf(p % 20);
+      ctx.fillStyle = [C.a, C.b, C.c][k]; ctx.globalAlpha = 0.6;
+      ctx.fillRect(X(HB + 4 * p), Y + 4, 4 * S - 1, 8);
+    }
+    ctx.globalAlpha = 1;
+    ['PF0', 'PF1', 'PF2'].forEach((n, k) => {
+      const y = Y + 22 + k * 22;
+      ctx.fillStyle = C.soft; ctx.fillText(n, 2, y + 11);
+      ctx.fillStyle = [C.a, C.b, C.c][k]; ctx.globalAlpha = 0.22;
+      ctx.fillRect(X(WIN[k][0]), y, (WIN[k][1] - WIN[k][0]) * S, 14);
+      ctx.globalAlpha = 1;
+      if (!mir) {
+        const x = Math.max(OX - 6, Math.min(W - 8, X(land[k])));
+        ctx.fillStyle = ok[k] ? C.ink : C.e;
+        ctx.fillRect(x - 1.5, y - 2, 3, 18);
+        ctx.fillText('cycle ' + (c + 6 * k), Math.min(W - 70, x + 5), y + 11);
+      }
+    });
+    ctx.fillStyle = C.soft;
+    ctx.fillText('the line: which register each pixel reads, and when each right-half write must land', OX, Y + 92);
+  }
+  $('rc').oninput = draw;
+  $('rmir').onchange = draw;
+  window.addEventListener('themechange', draw);
+  draw();
+})();
+
+// Figure 7.2: a loop that waits, a strobe, a fine move
+(function () {
+  const cv = document.getElementById('pos'), W = 640, H = 250;
+  const ctx = figCanvas(cv, W, H);
+  const $ = id => document.getElementById(id);
+  const C0 = 23, HB = 68;
+  const landing = q => { const clk = 3 * (C0 + 5 * q + 7); return clk < HB ? 3 : (clk - HB + 5) % 160; };
+  function pick(x) {
+    for (let q = 0; q <= 8; q++) { const d = x - landing(q); if (d >= -8 && d <= 7) return [q, d]; }
+    return [8, 0];
+  }
+  const PAT = [0x18, 0x3C, 0x7E, 0xFF, 0x7E, 0x3C, 0x18, 0x00];
+  function draw() {
+    const C = figColors(), x = +$('px').value, [q, f] = pick(x), P = landing(q);
+    const OX = 16, S = (W - 2 * OX) / 160, Y = 70;
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+    ctx.font = '12px ui-monospace, Menlo, monospace';
+    // the line and the coarse positions
+    ctx.strokeStyle = C.rule; ctx.beginPath(); ctx.moveTo(OX, Y); ctx.lineTo(OX + 160 * S, Y); ctx.stroke();
+    for (let k = 0; k <= 8; k++) {
+      const p = landing(k);
+      ctx.fillStyle = k === q ? C.a : C.faint;
+      ctx.fillRect(OX + p * S - 1, Y - 8, 2, 16);
+      ctx.fillText(String(k), OX + p * S - 3, Y - 12);
+    }
+    ctx.fillStyle = C.soft; ctx.fillText('turns of the loop:', OX, Y - 30);
+    // coarse landing and the fine move
+    const y2 = Y + 34;
+    for (let r = 0; r < 8; r++) for (let b = 0; b < 8; b++) if (PAT[r] >> (7 - b) & 1) {
+      ctx.fillStyle = C.faint; ctx.fillRect(OX + (P + b) * S, y2 + r * 4, S, 4);
+      ctx.fillStyle = C.d; ctx.fillRect(OX + (x + b) * S, y2 + 40 + r * 4, S, 4);
+    }
+    ctx.fillStyle = C.soft;
+    const lx = (x < 100 ? Math.max(P, x) + 14 : Math.min(P, x) - 2) * S + OX, al = x < 100 ? 'left' : 'right';
+    ctx.textAlign = al; ctx.fillText('after the strobe', lx, y2 + 18); ctx.fillText('after the fine move', lx, y2 + 58); ctx.textAlign = 'left';
+    ctx.strokeStyle = C.e; ctx.lineWidth = 2; ctx.beginPath();
+    ctx.moveTo(OX + P * S, y2 + 34); ctx.lineTo(OX + x * S, y2 + 40); ctx.stroke(); ctx.lineWidth = 1;
+    ctx.fillStyle = C.ink;
+    const cyc = C0 + 5 * q + 7;
+    ctx.fillText(`${q} turns: the strobe lands at cycle ${cyc}, colour clock ${3 * cyc}, pixel ${P}`, OX, H - 28);
+    ctx.fillText(`fine move ${f > 0 ? '+' : ''}${f}: the sprite starts at pixel ${x}`, OX, H - 10);
+    $('pxv').textContent = x;
+  }
+  $('px').oninput = draw;
+  window.addEventListener('themechange', draw);
+  draw();
+})();
+</script>
+</body>
+</html>
