@@ -247,6 +247,7 @@ details p { color: #aab4c2; margin: 6px 0 2px; }
   function start(s, m) {
     seed = (Math.abs(Math.floor(Number(s))) || 0) % 1000000;
     mode = m;
+    store.set('serpentin-mode', String(mode));
     $('seed').value = seed;
     try { history.replaceState(null, '', '#' + seed); } catch (e) {}
     w.init(seed, mode);
@@ -528,7 +529,7 @@ details p { color: #aab4c2; margin: 6px 0 2px; }
     requestAnimationFrame(tick);
   }
 
-  start(location.hash.length > 1 ? location.hash.slice(1) : 1984, 0);
+  start(location.hash.length > 1 ? location.hash.slice(1) : 1984, store.get('serpentin-mode') === '0' ? 0 : 1);
   layout();
   requestAnimationFrame(tick);
 })();
