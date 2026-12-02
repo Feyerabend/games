@@ -6,5 +6,6 @@ fjallpost/test_core
 taklopp/test_core
 grind/test_core
 schakt/test_core
+bogser/test_core
 *.o
 .DS_Store

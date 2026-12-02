@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bogser</title>
+<style>
+:root {
+  --bg: #0a0b0d;
+  --fg: #e8ecf1;
+  --dim: #8c94a0;
+  --panel: #121418;
+  --rule: #262a31;
+  --accent: #ffd35c;
+  --warn: #ff6050;
+}
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
+  font: 13px/1.45 ui-monospace, "SF Mono", Menlo, Consolas, monospace; overflow: hidden; }
+#app { display: grid; grid-template-columns: 1fr 410px; grid-template-rows: auto 1fr auto; height: 100%; }
+#app.nopanel { grid-template-columns: 1fr 0; }
+#top { grid-column: 1 / 3; display: flex; gap: 14px; align-items: center; padding: 7px 12px;
+  border-bottom: 1px solid var(--rule); background: var(--panel); flex-wrap: wrap; }
+#top .name { letter-spacing: .18em; }
+#view { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; background: #000; touch-action: none; }
+#stage { position: relative; border-radius: 6%; overflow: hidden; }
+canvas#c { display: block; }
+.hud { position: absolute; pointer-events: none; text-shadow: 0 1px 2px #000; white-space: pre; }
+#note { right: 1.2em; bottom: .8em; color: var(--accent); text-align: right; }
+#err { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; padding: 24px; color: #ff8a5c; }
+#bottom { grid-column: 1 / 3; padding: 5px 12px; border-top: 1px solid var(--rule); background: var(--panel); color: var(--dim); }
+#panel { border-left: 1px solid var(--rule); background: var(--panel); overflow-y: auto; padding: 12px 14px 24px; }
+#app.nopanel #panel { display: none; }
+h1 { font-size: 15px; margin: 0 0 2px; letter-spacing: .08em; }
+h2 { font-size: 11px; margin: 16px 0 6px; color: var(--dim); letter-spacing: .12em; text-transform: uppercase; font-weight: 600; }
+.sub { color: var(--dim); margin: 0 0 6px; }
+.warn { color: #ff9b7a; }
+label.t { display: flex; gap: 8px; align-items: baseline; padding: 2px 0; cursor: pointer; }
+input[type=radio], input[type=checkbox] { accent-color: var(--accent); }
+kbd { color: var(--accent); font: inherit; }
+table { border-collapse: collapse; width: 100%; }
+td { padding: 1px 0; }
+td.n { text-align: right; color: var(--accent); font-variant-numeric: tabular-nums; }
+td.n.bad { color: var(--warn); }
+button { background: #1c1f25; color: var(--fg); border: 1px solid var(--rule); font: inherit; padding: 3px 8px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.on { border-color: var(--accent); color: var(--accent); }
+.row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+canvas.scope { display: block; width: 100%; background: #050607; border: 1px solid var(--rule); }
+#listing { height: 220px; overflow-y: auto; border: 1px solid var(--rule); background: #050607; padding: 4px 6px; font-size: 12px; white-space: pre; }
+#listing .k { display: inline-block; width: 8px; height: 8px; margin-right: 6px; }
+#listing .dim { color: #5a616c; }
+.key { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; color: var(--dim); }
+.key i { display: inline-block; width: 9px; height: 9px; margin-right: 4px; vertical-align: -1px; }
+details { border-top: 1px solid var(--rule); padding: 6px 0; }
+summary { cursor: pointer; }
+details p { color: #b4bac4; margin: 6px 0 2px; }
+@media (max-width: 900px) {
+  #app, #app.nopanel { grid-template-columns: 1fr; }
+  #panel { display: none; }
+  #top, #bottom { grid-column: 1; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top">
+    <span class="name">BOGSER</span>
+    <button id="go"><kbd>Space</kbd> launch</button>
+    <button id="pause"><kbd>P</kbd> pause</button>
+    <button id="step"><kbd>.</kbd> one frame</button>
+    <label class="t"><input type="checkbox" id="sound" checked><span><kbd>M</kbd> sound</span></label>
+  </div>
+  <div id="view">
+    <div id="stage">
+      <canvas id="c"></canvas>
+      <div class="hud" id="note"></div>
+    </div>
+    <div id="err"></div>
+  </div>
+  <aside id="panel">
+    <h1>Under the hood</h1>
+    <p class="sub">An invented vector machine. There is no picture memory: sixty times a second the processor writes a display list, a little program of beam moves, and the vector generator steers the electron beam through it in straight lines. The tube's phosphor glows where the beam has been and fades. <kbd>?</kbd> hides this panel.</p>
+
+    <h2>View</h2>
+    <label class="t"><input type="radio" name="vw" value="0" checked><span><kbd>0</kbd> the tube</span></label>
+    <label class="t"><input type="radio" name="vw" value="1"><span><kbd>5</kbd> the beam's path: lit, unlit, and jumps</span></label>
+    <label class="t"><input type="radio" name="vw" value="2"><span><kbd>6</kbd> slowed down: watch the beam draw</span></label>
+    <div class="row" style="margin-top:6px" id="speeds">
+      <span class="sub" style="margin:0">slower by</span>
+      <button data-s="100">100×</button><button data-s="1000">1000×</button><button data-s="10000">10000×</button>
+    </div>
+    <div class="key" id="legend"></div>
+
+    <h2>Experiments</h2>
+    <label class="t"><input type="checkbox" id="x-uns"><span>draw things in the order they are stored, not nearest next</span></label>
+    <label class="t"><input type="checkbox" id="x-inl"><span>copy the ROM symbols into the list instead of calling them</span></label>
+    <label class="t"><input type="checkbox" id="x-slow"><span>a beam half as fast</span></label>
+    <label class="t"><input type="checkbox" id="x-crowd"><span>a crowded sky: 90 more stars</span></label>
+    <div class="row" style="padding:2px 0"><span>phosphor glows for</span>
+      <label class="t"><input type="radio" name="tau" value="1000">1 ms</label>
+      <label class="t"><input type="radio" name="tau" value="5000" checked>5 ms</label>
+      <label class="t"><input type="radio" name="tau" value="40000">40 ms</label>
+    </div>
+    <label class="t"><input type="checkbox" id="x-flick"><span>show the flicker at full strength <span class="warn">(flashes at 30 Hz when the beam is late)</span></span></label>
+
+    <h2>The beam's time, last refresh</h2>
+    <canvas class="scope" id="budget" width="560" height="96"></canvas>
+    <div class="key" id="kinds"></div>
+
+    <h2>This refresh</h2>
+    <table>
+      <tr><td>drawn in (of 16.7 ms)</td><td class="n" id="t-draw"></td></tr>
+      <tr><td>refreshed</td><td class="n" id="t-hz"></td></tr>
+      <tr><td>instructions run, lit vectors</td><td class="n" id="t-ins"></td></tr>
+      <tr><td>beam travel: lit, unlit</td><td class="n" id="t-trav"></td></tr>
+      <tr><td>list buffer used (of 256)</td><td class="n" id="t-list"></td></tr>
+      <tr><td>symbols in ROM, words</td><td class="n" id="t-rom"></td></tr>
+    </table>
+
+    <h2>The display list</h2>
+    <div id="listing"></div>
+    <p class="sub">The list being drawn, as the processor wrote it. <code>JSR</code> calls a symbol in ROM: a letter, a pod, the planet.</p>
+
+    <h2>How it works</h2>
+    <details open><summary>A beam that draws lines</summary>
+      <p>A television sweeps its beam over every line of the screen, whether there is anything there or not. A vector display does not sweep. Its beam goes only where there is something to draw, in straight lines, from point to point, and between drawings it is switched off and moved. So a line is as sharp as the beam is thin, and the dark of space costs nothing.</p>
+    </details>
+    <details><summary>The display list</summary>
+      <p>The program does not draw. It writes a list of instructions for the vector generator: jump to here, draw a line this long this way at this brightness, call this symbol, come back, stop. The generator runs the list by itself, over and over, and the processor writes the next one in a second buffer. Letters, digits, the planet and the stars never change, so they are subroutines in ROM, called with one word each. Tick "copy the ROM symbols" and the same picture needs more words than the buffer has: the end of the list, and whatever was on it, is lost.</p>
+    </details>
+    <details><summary>Beam time</summary>
+      <p>The beam moves at a fixed speed, so a long line takes longer than a short one, and the unlit moves between things take time too. Here a unit of travel costs 0.8 µs, the screen is 1,024 units across, and every refresh must be done within a sixtieth of a second. When it is not, the next refresh waits for the pulse after, and the picture is renewed only 30 times a second. Drawing things nearest-first saves travel; a slower beam or a sky full of stars pushes the list over.</p>
+    </details>
+    <details><summary>Phosphor</summary>
+      <p>Where the beam strikes, the phosphor stores energy and gives it off as light, fading with a time constant of a few milliseconds. A fast phosphor gives sharp moving objects, but flickers if it is not refreshed often enough. A slow one hides flicker, but leaves trails. Lines drawn slowly are brighter, because the beam dwells longer; a dot, where it stands still for microseconds, is brightest of all.</p>
+    </details>
+    <details><summary>The game</summary>
+      <p>The tug, the pods, the rocks and the station all fall around the planet under one law of gravity, a pull that weakens with the square of the distance. A pod left alone stays in its orbit for ever. The line is a chain of links that can go slack but never stretch, solved a few times each tick. Pods are worth more the longer the chain you bring in: 1, then 2 more, then 3 more.</p>
+    </details>
+  </aside>
+  <div id="bottom">← → or A / D turn, ↑ or W fire the engine. Touch a pod to hook it on the line; bring the line to the station, slowly, to deliver. Space lets go of the line. Keep off the planet and the rocks.</div>
+</div>
+
+<!-- The module as base64 (built by make), so the page runs from file:// too. -->
+<script src="bogser.wasm.js"></script>
+<script>
+(async function () {
+  const $ = id => document.getElementById(id);
+  const canvas = $('c'), ctx = canvas.getContext('2d'), view = $('view');
+
+  let w;
+  try {
+    let inst;
+    if (window.BOGSER_WASM) {
+      const bytes = Uint8Array.from(atob(window.BOGSER_WASM), c => c.charCodeAt(0));
+      inst = await WebAssembly.instantiate(bytes, {});
+    } else {
+      inst = await WebAssembly.instantiate(await (await fetch('bogser.wasm')).arrayBuffer(), {});
+    }
+    w = inst.instance.exports;
+    window.bogser = w;
+  } catch (e) {
+    $('err').style.display = 'flex';
+    $('err').textContent = 'Could not load the game module. Run "make" in this folder to build bogser.wasm and bogser.wasm.js.';
+    return;
+  }
+
+  const S = i => w.stat(i);
+  const PH = 512, LIST = S(19), ROMB = S(20), NITEM = S(22), FRAME = 1e6 / 60;
+  const KINDS = ['stars', 'planet', 'station', 'tug', 'pods', 'line', 'rocks', 'sparks', 'text', 'crowd'];
+  const KCOL = ['#8fa3c0', '#c9a36b', '#6fd3ff', '#ffd35c', '#7dff9a', '#b8b8b8', '#ff8a5c', '#ff5050', '#d0a0ff', '#56647a'];
+  const OPS = ['VEC', 'ABS', 'SCALE', 'JSR', 'RTS', 'HALT', 'DOT'];
+
+  w.init((Date.now() / 1000) | 0);
+  const mem = () => w.memory.buffer;
+  const vmem = () => new Uint32Array(mem(), w.mem(), ROMB + S(21));
+
+  canvas.width = PH; canvas.height = PH;
+  const off = document.createElement('canvas'); off.width = PH; off.height = PH;
+  const octx = off.getContext('2d');
+  function layout() {
+    const s = Math.min(view.clientWidth, view.clientHeight) * 0.96;
+    canvas.style.width = canvas.style.height = s + 'px';
+    $('stage').style.fontSize = Math.max(10, Math.min(16, s / 40)) + 'px';
+  }
+  new ResizeObserver(layout).observe(view);
+
+  // ---- controls ----
+  let paused = false, vmode = 0, slow = 1000;
+  const blur = e => e && e.currentTarget && e.currentTarget.blur();
+  function setPause(p) { paused = p; $('pause').classList.toggle('on', p); }
+  $('pause').onclick = e => { setPause(!paused); blur(e); };
+  $('go').onclick = e => { audioOn(); if (S(0) === 0 || S(0) === 3) w.start(); setPause(false); blur(e); };
+  $('step').onclick = e => { setPause(true); step(1); blur(e); };
+  function setView(v) {
+    vmode = v;
+    document.querySelector(`input[name=vw][value="${v}"]`).checked = true;
+    legend();
+  }
+  document.querySelectorAll('input[name=vw]').forEach(r => r.onchange = () => { setView(+r.value); r.blur(); });
+  function setSlow(s) {
+    slow = s;
+    document.querySelectorAll('#speeds button').forEach(b => b.classList.toggle('on', +b.dataset.s === s));
+  }
+  document.querySelectorAll('#speeds button').forEach(b => b.onclick = e => { setSlow(+b.dataset.s); if (vmode !== 2) setView(2); blur(e); });
+  setSlow(1000);
+  function flags() {
+    w.set_flags(($('x-uns').checked ? 1 : 0) | ($('x-inl').checked ? 2 : 0) | ($('x-slow').checked ? 4 : 0) | ($('x-crowd').checked ? 8 : 0));
+  }
+  ['x-uns', 'x-inl', 'x-slow', 'x-crowd'].forEach(id => $(id).onchange = e => { flags(); e.target.blur(); });
+  const tau = () => +document.querySelector('input[name=tau]:checked').value;
+  document.querySelectorAll('input[name=tau], #x-flick').forEach(r => r.addEventListener('change', () => r.blur()));
+
+  // ---- keys and fingers ----
+  const KEYS = { ArrowLeft: 1, KeyA: 1, ArrowRight: 2, KeyD: 2, ArrowUp: 4, KeyW: 4, Space: 8 };
+  const held = new Set();
+  let touchBits = 0;
+  function sendInput() {
+    let b = touchBits;
+    for (const k of held) b |= KEYS[k] || 0;
+    w.input(b);
+  }
+  addEventListener('keydown', e => {
+    audioOn();
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.code in KEYS) {
+      held.add(e.code); sendInput();
+      if (e.code === 'Space' && !e.repeat) { if (S(0) === 0 || S(0) === 3) w.start(); if (paused) setPause(false); }
+      e.preventDefault(); return;
+    }
+    if (e.repeat && e.key !== '.') return;
+    switch (e.key) {
+      case 'p': case 'P': case 'Escape': setPause(!paused); break;
+      case '.': setPause(true); step(1); break;
+      case 'm': case 'M': $('sound').checked = !$('sound').checked; break;
+      case '0': setView(0); break;
+      case '5': setView(1); break;
+      case '6': setView(2); break;
+      case '?': case '/': $('app').classList.toggle('nopanel'); break;
+      default: return;
+    }
+    e.preventDefault();
+  });
+  addEventListener('keyup', e => { if (held.delete(e.code)) sendInput(); });
+  addEventListener('blur', () => { held.clear(); touchBits = 0; sendInput(); });
+  view.addEventListener('pointerdown', ev => {
+    audioOn();
+    if (S(0) === 0 || S(0) === 3) { w.start(); return; }
+    if (ev.pointerType === 'mouse') return;
+    const r = view.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width;
+    touchBits = x < 1 / 3 ? 1 : x > 2 / 3 ? 2 : 4;
+    sendInput();
+  });
+  addEventListener('pointerup', () => { touchBits = 0; sendInput(); });
+
+  // ---- sound ----
+  let au = null;
+  function audioOn() {
+    if (au) { if (au.ctx.state === 'suspended') au.ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const c = new AC();
+    const master = c.createGain(); master.gain.value = 0.12; master.connect(c.destination);
+    const n = c.createBuffer(1, c.sampleRate, c.sampleRate), d = n.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const src = c.createBufferSource(); src.buffer = n; src.loop = true;
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 500;
+    const hum = c.createGain(); hum.gain.value = 0;
+    src.connect(lp); lp.connect(hum); hum.connect(master); src.start();
+    au = { ctx: c, master, noise: n, hum };
+  }
+  function tone(f, dur, at = 0, type = 'triangle', vol = 0.5, f2) {
+    const c = au.ctx, t = c.currentTime + at;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(au.master); o.start(t); o.stop(t + dur + 0.02);
+  }
+  function bang(dur) {
+    const c = au.ctx, s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter();
+    s.buffer = au.noise; f.type = 'lowpass'; f.frequency.value = 900;
+    g.gain.setValueAtTime(0.9, c.currentTime); g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur);
+    s.connect(f); f.connect(g); g.connect(au.master); s.start(); s.stop(c.currentTime + dur);
+  }
+  function sound(s) {
+    if (!au) return;
+    const on = $('sound').checked;
+    const thrusting = on && S(0) === 1 && (held.has('ArrowUp') || held.has('KeyW') || touchBits === 4) && S(4) > 0 && !paused && vmode !== 2;
+    au.hum.gain.setTargetAtTime(thrusting ? 0.5 : 0, au.ctx.currentTime, 0.03);
+    if (!on || !s) return;
+    if (s & 1) tone(1200, 0.06, 0, 'square', 0.25);
+    if (s & 2) { tone(523, 0.15); tone(659, 0.15, 0.1); tone(784, 0.3, 0.2); }
+    if (s & 4) bang(0.9);
+    if (s & 8) tone(300, 0.25, 0, 'sawtooth', 0.3, 80);
+    if (s & 16) { tone(392, 0.12); tone(523, 0.12, 0.1); tone(659, 0.12, 0.2); tone(1046, 0.3, 0.3); }
+    if (s & 32) { tone(330, 0.3); tone(262, 0.3, 0.3); tone(196, 0.6, 0.6); }
+    if (s & 64) tone(220, 0.4, 0, 'triangle', 0.4, 880);
+  }
+
+  // ---- running ----
+  function step(n) {
+    for (let i = 0; i < n; i++) sound(w.frame(vmode === 2 ? slow : 1, $('x-flick').checked ? 0 : 1, tau()));
+  }
+
+  // ---- the display list, decoded ----
+  function itemsOf(base) {
+    const p = w.items(base === 0 ? 0 : 1), a = new Int32Array(mem(), p, 3 + 2 * NITEM);
+    const n = a[0];
+    return { n, used: a[1], overflow: a[2], kind: a.subarray(3, 3 + n), start: a.subarray(3 + NITEM, 3 + NITEM + n) };
+  }
+  const sx = v => v >> 11 & 1 ? (v & 4095) - 4096 : v & 4095;
+  function decode(wd) {
+    return { op: wd >>> 28, i: wd >>> 24 & 15, ua: wd >>> 12 & 4095, a: sx(wd >>> 12), b: sx(wd) };
+  }
+  function kindAt(it, idx) {
+    let k = -1;
+    for (let j = 0; j < it.n; j++) if (it.start[j] <= idx) k = it.kind[j];
+    return k;
+  }
+  // walk the list as the generator would, without the timing
+  function walk(base) {
+    const m = vmem(), it = itemsOf(base), segs = [];
+    let pc = base, x = 512, y = 512, scale = 16, stack = [], top = 0, guard = 0;
+    while (guard++ < 6000) {
+      if (stack.length === 0) top = pc - base;
+      const d = decode(m[pc++]), kind = kindAt(it, top);
+      if (d.op === 0) { const nx = x + d.a * scale / 16, ny = y + d.b * scale / 16; segs.push([x, y, nx, ny, d.i ? 1 : 0, kind]); x = nx; y = ny; }
+      else if (d.op === 1) { segs.push([x, y, d.a, d.b, 2, kind]); x = d.a; y = d.b; }
+      else if (d.op === 2) scale = d.ua;
+      else if (d.op === 3) { stack.push(pc); pc = d.ua; }
+      else if (d.op === 4) { if (!stack.length) break; pc = stack.pop(); }
+      else if (d.op === 6) segs.push([x, y, x, y, 3, kind]);
+      else break;
+    }
+    return segs;
+  }
+
+  // ---- drawing ----
+  const X = v => v / 2, Y = v => (1023 - v) / 2;
+  function drawTube() {
+    const img = new ImageData(new Uint8ClampedArray(mem(), w.fb(), PH * PH * 4).slice(), PH, PH);
+    octx.putImageData(img, 0, 0);
+    ctx.globalCompositeOperation = 'source-over'; ctx.filter = 'none'; ctx.globalAlpha = 1;
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, PH, PH);
+    ctx.drawImage(off, 0, 0);
+    // a little bloom, as the glass scatters the light
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.filter = 'blur(3px)'; ctx.globalAlpha = 0.55; ctx.drawImage(off, 0, 0);
+    ctx.filter = 'none'; ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    if (vmode === 2) {
+      const bx = X(S(14)), by = Y(S(15)), lit = S(16);
+      ctx.strokeStyle = lit ? '#fff' : '#ff6050'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(bx, by, 5, 0, 7); ctx.stroke();
+    }
+  }
+  function drawPath() {
+    ctx.globalCompositeOperation = 'source-over'; ctx.filter = 'none'; ctx.globalAlpha = 1;
+    ctx.fillStyle = '#05070a'; ctx.fillRect(0, 0, PH, PH);
+    const segs = walk(S(12));
+    ctx.lineWidth = 1;
+    for (const [x0, y0, x1, y1, t, k] of segs) {
+      if (t === 1) { ctx.strokeStyle = KCOL[k] || '#fff'; ctx.setLineDash([]); ctx.globalAlpha = 1; }
+      else if (t === 2) { ctx.strokeStyle = '#ff6050'; ctx.setLineDash([2, 4]); ctx.globalAlpha = 0.8; }
+      else if (t === 0) { ctx.strokeStyle = '#ff6050'; ctx.setLineDash([1, 3]); ctx.globalAlpha = 0.35; }
+      if (t === 3) { ctx.fillStyle = KCOL[k] || '#fff'; ctx.fillRect(X(x0) - 1, Y(y0) - 1, 2, 2); continue; }
+      ctx.beginPath(); ctx.moveTo(X(x0), Y(y0)); ctx.lineTo(X(x1), Y(y1)); ctx.stroke();
+    }
+    ctx.setLineDash([]); ctx.globalAlpha = 1;
+  }
+
+  function legend() {
+    let h = '';
+    if (vmode === 1) h = '<span><i style="background:#ff6050"></i>jumps and unlit moves</span>' +
+      KINDS.map((k, i) => `<span><i style="background:${KCOL[i]}"></i>${k}</span>`).join('');
+    else if (vmode === 2) h = '<span>the ring is the beam: white when lit, red when moving dark</span>';
+    $('legend').innerHTML = h;
+  }
+  $('kinds').innerHTML = KINDS.map((k, i) => `<span><i style="background:${KCOL[i]}"></i>${k}</span>`).join('') +
+    '<span><i style="background:#3a3f48"></i>between things</span>';
+
+  // ---- the panel ----
+  const bud = $('budget'), bc = bud.getContext('2d');
+  function drawBudget() {
+    const BW = bud.width, BH = bud.height, base = S(12), it = itemsOf(base);
+    const top = new Uint32Array(mem(), w.top_ns(), LIST);
+    const per = new Array(KINDS.length).fill(0);
+    let between = 0;
+    for (let i = 0; i < it.used; i++) {
+      const k = kindAt(it, i), d = decode(vmem()[base + i]);
+      if (d.op === 1) between += top[i]; else if (k >= 0) per[k] += top[i]; else between += top[i];
+    }
+    const total = per.reduce((a, b) => a + b, 0) + between, scale = (BW - 10) / (2.2 * FRAME * 1000);
+    bc.fillStyle = '#050607'; bc.fillRect(0, 0, BW, BH);
+    let x = 5;
+    const seg = (ns, col) => { const wd = ns * scale; bc.fillStyle = col; bc.fillRect(x, 16, wd, 34); x += wd; };
+    // in drawing order, so the bar reads like the refresh
+    for (let j = 0; j < it.n; j++) {
+      const s0 = it.start[j], s1 = j + 1 < it.n ? it.start[j + 1] : it.used;
+      let jump = 0, rest = 0;
+      for (let i = s0; i < s1; i++) { if (decode(vmem()[base + i]).op === 1) jump += top[i]; else rest += top[i]; }
+      seg(jump, '#3a3f48'); seg(rest, KCOL[it.kind[j]]);
+    }
+    bc.font = '12px ui-monospace, Menlo, monospace';
+    for (let f = 1; f <= 2; f++) {
+      const fx = 5 + f * FRAME * 1000 * scale;
+      bc.strokeStyle = f === 1 ? '#ff6050' : '#6a3030'; bc.setLineDash([4, 3]);
+      bc.beginPath(); bc.moveTo(fx, 8); bc.lineTo(fx, 58); bc.stroke(); bc.setLineDash([]);
+      bc.fillStyle = '#8c94a0'; bc.fillText(f === 1 ? '1/60 s' : '2/60 s', fx + 3, 12);
+    }
+    bc.fillStyle = '#8c94a0';
+    bc.fillText(`${(total / 1e6).toFixed(2)} ms: ${KINDS.map((k, i) => [k, per[i]]).filter(a => a[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${k} ${(v / 1e6).toFixed(1)}`).join(', ')}, between ${(between / 1e6).toFixed(1)}`, 5, 72);
+    bc.fillText(S(7) > 17000 ? 'over a sixtieth: this picture is renewed 30 times a second' : 'within a sixtieth: renewed 60 times a second', 5, 88);
+  }
+  function table() {
+    const draw = S(6), per = S(7);
+    $('t-draw').textContent = (draw / 1000).toFixed(2) + ' ms'; $('t-draw').classList.toggle('bad', draw > FRAME);
+    $('t-hz').textContent = per ? (1e6 / per).toFixed(0) + ' times a second' : '';
+    $('t-hz').classList.toggle('bad', per > 17000);
+    $('t-ins').textContent = `${S(8)}, ${S(9)}`;
+    $('t-trav').textContent = `${S(10)}, ${S(11)} units`;
+    const it = itemsOf(S(12));
+    $('t-list').textContent = it.used + (it.overflow ? ' — full, the rest is lost' : '');
+    $('t-list').classList.toggle('bad', !!it.overflow);
+    $('t-rom').textContent = `${S(13)} of ${S(21)}`;
+  }
+  let lastListing = '';
+  function listing() {
+    const base = S(12), it = itemsOf(base), m = vmem();
+    let h = '';
+    for (let i = 0; i < it.used; i++) {
+      const d = decode(m[base + i]), k = kindAt(it, i);
+      const start = Array.prototype.indexOf.call(it.start, i) >= 0;
+      let arg = '';
+      if (d.op === 0) arg = `${d.a}, ${d.b}` + (d.i ? `  i${d.i}` : '  dark');
+      else if (d.op === 1) arg = `${d.a}, ${d.b}`;
+      else if (d.op === 2) arg = `${d.ua}/16`;
+      else if (d.op === 3) arg = `${d.ua}`;
+      else if (d.op === 6) arg = `i${d.i}, ${d.ua} µs`;
+      const col = k >= 0 ? KCOL[k] : '#555';
+      h += `<span class="k" style="background:${start ? col : 'transparent'};border:1px solid ${col}"></span>` +
+        `<span class="dim">${String(i).padStart(3)}</span>  ${OPS[d.op].padEnd(5)} ${arg}` + (start ? `  <span class="dim">; ${KINDS[k]}</span>` : '') + '\n';
+    }
+    if (h !== lastListing) { $('listing').innerHTML = h; lastListing = h; }
+  }
+
+  function note() {
+    let t = '';
+    if (vmode === 2) t = `slowed ${slow}×: ${(S(23) / 1000).toFixed(2)} ms into the refresh` + (S(24) === 0 ? ', waiting for the pulse' : '');
+    else if (paused) t = 'paused · P to go on · . for one frame';
+    if (S(7) > 17000) t = (t ? t + '\n' : '') + 'refreshed 30 times a second';
+    $('note').textContent = t;
+  }
+
+  // ---- loop ----
+  let last = performance.now(), acc = 0, n = 0;
+  function tick(now) {
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    if (!paused) {
+      acc += dt;
+      let k = 0;
+      while (acc >= 1 / 60 && k < 3) { step(1); acc -= 1 / 60; k++; }
+      if (acc > 1 / 60) acc = 0;
+    } else sound(0);
+    if (vmode === 1) drawPath(); else drawTube();
+    note();
+    if (!$('app').classList.contains('nopanel') && ++n % 4 === 0) { drawBudget(); table(); listing(); }
+    requestAnimationFrame(tick);
+  }
+
+  layout();
+  legend();
+  flags();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
