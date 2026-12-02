@@ -10,6 +10,7 @@ methods are the inheritance, while the names, shapes and rules are new.
 | [Fjällpost](fjallpost/) | fractal flight: diamond-square terrain, thermal erosion, shadows from one sweep per row; a height field drawn column by column with mipmaps; wings, stalls and ridge lift; parcels whose landing spot is simulated ahead, exactly | C → WebAssembly |
 | [Kvarter](kvarter/) | isometric city simulation: a software rasterizer with the painter's algorithm and an ID buffer for picking; flood-filled power, commute by BFS, traffic as flow, pollution as diffusion; day and night | C → WebAssembly |
 | [Serpentin](serpentin/) | pseudo-3D racing: the road drawn row by row, bends from running sums, hills hidden by a one-number depth buffer; tyre grip and jumps in the road's own frame; a fixed timestep and a ghost replayed from one byte per tick | C → WebAssembly |
+| [Taklopp](taklopp/) | smooth-scrolling platformer: a ring of tiles in video memory where only the new column is painted, fine scroll, parallax and a dithered sky, palette cycling; sub-pixel physics with buffered jumps and coyote time; streets proven finishable by a search | C → WebAssembly |
 | [Stollgång](stollgang/) | roguelike: BSP rooms and cellular-automaton caves shown stage by stage, recursive shadowcasting, Dijkstra maps for chasing, fleeing and exploring | C → WebAssembly |
 
 Every game opens by double-clicking its `index.html`; the compiled module

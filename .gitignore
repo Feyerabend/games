@@ -3,5 +3,6 @@ stollgang/test_core
 kvarter/test_core
 serpentin/test_core
 fjallpost/test_core
+taklopp/test_core
 *.o
 .DS_Store

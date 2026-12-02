@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taklopp</title>
+<style>
+:root {
+  --bg: #0b0d16;
+  --fg: #e6e4ee;
+  --dim: #8b8aa3;
+  --panel: #12131f;
+  --rule: #262840;
+  --accent: #ffd35c;
+  --warn: #ff6a4a;
+  --ok: #6dff8a;
+}
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
+  font: 13px/1.45 ui-monospace, "SF Mono", Menlo, Consolas, monospace; overflow: hidden; }
+#app { display: grid; grid-template-columns: 1fr 360px; grid-template-rows: auto 1fr auto; height: 100%; }
+#app.nopanel { grid-template-columns: 1fr 0; }
+#top { grid-column: 1 / 3; display: flex; gap: 14px; align-items: center; padding: 7px 12px;
+  border-bottom: 1px solid var(--rule); background: var(--panel); flex-wrap: wrap; }
+#top .name { letter-spacing: .18em; }
+#view { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; background: #000; }
+#stage { position: relative; }
+canvas#c { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+.hud { position: absolute; pointer-events: none; text-shadow: 0 1px 2px #000, 0 0 6px #000; white-space: pre; }
+#tl { left: .9em; top: .6em; line-height: 1.5; }
+#tr { right: .9em; top: .6em; text-align: right; line-height: 1.5; }
+.hud b { color: var(--accent); font-weight: 600; }
+#mid { left: 0; right: 0; top: 34%; text-align: center; font-size: 1.6em; font-weight: 700; color: var(--accent); white-space: normal; padding: 0 20px; }
+#sub { left: 0; right: 0; top: 46%; text-align: center; color: var(--fg); white-space: normal; }
+#err { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; padding: 24px; color: #ff8a5c; }
+#bottom { grid-column: 1 / 3; padding: 5px 12px; border-top: 1px solid var(--rule); background: var(--panel); color: var(--dim); }
+#panel { border-left: 1px solid var(--rule); background: var(--panel); overflow-y: auto; padding: 12px 14px 24px; }
+#app.nopanel #panel { display: none; }
+h1 { font-size: 15px; margin: 0 0 2px; letter-spacing: .08em; }
+h2 { font-size: 11px; margin: 16px 0 6px; color: var(--dim); letter-spacing: .12em; text-transform: uppercase; font-weight: 600; }
+.sub { color: var(--dim); margin: 0 0 6px; }
+label.t { display: flex; gap: 8px; align-items: baseline; padding: 2px 0; cursor: pointer; }
+input[type=radio], input[type=checkbox] { accent-color: var(--accent); }
+kbd { color: var(--accent); font: inherit; }
+table { border-collapse: collapse; width: 100%; }
+td { padding: 1px 0; }
+td.n { text-align: right; color: var(--accent); font-variant-numeric: tabular-nums; }
+button { background: #1b1d2c; color: var(--fg); border: 1px solid var(--rule); font: inherit; padding: 3px 8px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.on { border-color: var(--accent); color: var(--accent); }
+.row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+#ring { display: block; width: 100%; image-rendering: pixelated; border: 1px solid var(--rule); background: #000; }
+#bar { display: flex; height: 10px; background: #000; border: 1px solid var(--rule); margin-top: 4px; }
+#bar i { display: block; height: 100%; background: var(--accent); }
+details { border-top: 1px solid var(--rule); padding: 6px 0; }
+summary { cursor: pointer; }
+details p { color: #b2b0c6; margin: 6px 0 2px; }
+@media (max-width: 900px) {
+  #app, #app.nopanel { grid-template-columns: 1fr; }
+  #panel { display: none; }
+  #top, #bottom { grid-column: 1; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top">
+    <span class="name">TAKLOPP</span>
+    <button id="restart"><kbd>R</kbd> restart</button>
+    <button id="next"><kbd>N</kbd> next street</button>
+    <button id="demo"><kbd>⇧D</kbd> watch the proof</button>
+    <button id="pause"><kbd>P</kbd> pause</button>
+    <label class="t"><input type="checkbox" id="sound" checked><span><kbd>M</kbd> sound</span></label>
+  </div>
+  <div id="view">
+    <div id="stage">
+      <canvas id="c"></canvas>
+      <div class="hud" id="tl"></div>
+      <div class="hud" id="tr"></div>
+      <div class="hud" id="mid"></div>
+      <div class="hud" id="sub"></div>
+    </div>
+    <div id="err"></div>
+  </div>
+  <aside id="panel">
+    <h1>Under the hood</h1>
+    <p class="sub">C compiled to WebAssembly draws every pixel. The street is scrolled the way 8-bit consoles did it: through a ring of tiles only a little bigger than the screen. <kbd>?</kbd> hides this panel.</p>
+
+    <h2>The tile ring</h2>
+    <canvas id="ring"></canvas>
+    <p class="sub">22 × 14 tiles of 16 px. The box is what the screen shows; it wraps round the edges. Yellow: tiles painted this frame.</p>
+    <table>
+      <tr><td>tiles painted this frame</td><td class="n" id="drawn"></td></tr>
+      <tr><td>redrawing the whole screen would be</td><td class="n" id="full"></td></tr>
+      <tr><td>tiles painted on this street</td><td class="n" id="total"></td></tr>
+      <tr><td>fine scroll in the ring</td><td class="n" id="scroll"></td></tr>
+      <tr><td>sky and city pixels behind</td><td class="n" id="bg"></td></tr>
+    </table>
+    <div id="bar"><i id="bari"></i></div>
+    <p class="sub">Painted this second, as a share of redrawing every frame.</p>
+
+    <h2>View</h2>
+    <label class="t"><input type="radio" name="vw" value="0" checked><span><kbd>0</kbd> normal</span></label>
+    <label class="t"><input type="radio" name="vw" value="1"><span><kbd>1</kbd> tile grid, hitboxes, camera dead zone</span></label>
+    <label class="t"><input type="radio" name="vw" value="2"><span><kbd>2</kbd> new tiles and the ring's seams</span></label>
+    <label class="t"><input type="radio" name="vw" value="3"><span><kbd>3</kbd> the solver's path and jump arcs</span></label>
+
+    <h2>The runner</h2>
+    <table>
+      <tr><td>x, y (px . 1/256)</td><td class="n" id="pos"></td></tr>
+      <tr><td>vx, vy (sub-px / frame)</td><td class="n" id="vel"></td></tr>
+      <tr><td>on the ground</td><td class="n" id="gnd"></td></tr>
+      <tr><td>coyote time left</td><td class="n" id="coy"></td></tr>
+      <tr><td>jump buffered</td><td class="n" id="buf"></td></tr>
+      <tr><td>physics ticks this frame</td><td class="n" id="ticks"></td></tr>
+      <tr><td>wasm step + render</td><td class="n" id="ms"></td></tr>
+    </table>
+    <div class="row" style="margin-top:6px"><button id="adv"><kbd>.</kbd> one frame</button></div>
+
+    <h2>This street</h2>
+    <table>
+      <tr><td>street</td><td class="n" id="lvl"></td></tr>
+      <tr><td>length</td><td class="n" id="len"></td></tr>
+      <tr><td>roofs / alleys</td><td class="n" id="bld"></td></tr>
+      <tr><td>streets tried before one passed</td><td class="n" id="att"></td></tr>
+      <tr><td>positions the solver searched</td><td class="n" id="nodes"></td></tr>
+      <tr><td>the solver's time</td><td class="n" id="stime"></td></tr>
+      <tr><td>your best</td><td class="n" id="best"></td></tr>
+    </table>
+
+    <h2>How it works</h2>
+    <details><summary>Scrolling through a ring of tiles</summary>
+      <p>Machines of the mid-80s could not redraw a whole screen every frame. They kept a small map of tile numbers in video memory, a little bigger than the screen, and a fine-scroll register said where in it the picture began. As the camera moved, only the one new column or row of tiles at the edge had to be written; the rest was already there.</p>
+      <p>Here the ring is 22 × 14 tiles. Each slot remembers which street tile it holds, so a slot is painted only when the camera brings a new tile into view. Running flat out that is about one column of 12 tiles every 7 frames, against 240 tiles for the whole screen. View 2 shows each new tile as it arrives.</p>
+    </details>
+    <details><summary>Moving in fractions of a pixel</summary>
+      <p>Positions and speeds are whole numbers counting 1/256 of a pixel. There is no floating point in the physics, so a run plays back identically every time, which is what lets the demo replay the solver's keys exactly. The physics ticks 60 times a second whatever the screen's rate; drawing interpolates between the last two ticks.</p>
+      <p>Movement is tested one axis at a time against the tiles: first across, then up or down. Clothes lines and awnings are one-way: you land on them from above and jump up through them. Down and jump drops you through.</p>
+    </details>
+    <details><summary>Forgiving jumps</summary>
+      <p>A jump pressed up to 8 frames before landing is kept and fires on touchdown (the buffer). Running off an edge you can still jump for 6 frames (coyote time). Gravity is weaker while you hold jump and rising, so a tap is a hop and a held press clears an alley. Bump a ceiling corner by a few pixels and you are nudged round it instead of stopped.</p>
+    </details>
+    <details><summary>A street that is proven finishable</summary>
+      <p>Each street is made from its number: roofs at different heights, alleys between, chimneys, water tanks, skylights you must not step on, cats and pigeons. The rules keep the jumps sensible but do not prove anything.</p>
+      <p>So before you see it, a best-first search plays the street with the same physics, trying six key choices every five frames and preferring positions further right. If it reaches the bell, the street is kept; if not, the next seed is tried. "Watch the proof" replays the keys it found.</p>
+    </details>
+    <details><summary>Palette tricks</summary>
+      <p>Every pixel is an index into 64 colours. Lit windows flicker and a TV glows blue by changing the palette entry, not the pixels. The sky is eight bands mixed with a 4 × 4 ordered dither, and two skylines scroll behind at a quarter and half the speed of the roofs.</p>
+    </details>
+  </aside>
+  <div id="bottom">← → run, Space / Z / ↑ jump (hold for higher), ↓ + jump drops through lines. Collect buttons, land on cats, avoid skylights. Ring the bell at the church.</div>
+</div>
+
+<!-- The module as base64 (built by make), so the page runs from file:// too. -->
+<script src="taklopp.wasm.js"></script>
+<script>
+(async function () {
+  const $ = id => document.getElementById(id);
+  const canvas = $('c'), ctx = canvas.getContext('2d'), view = $('view');
+
+  let w;
+  try {
+    let inst;
+    if (window.TAKLOPP_WASM) {
+      const bytes = Uint8Array.from(atob(window.TAKLOPP_WASM), c => c.charCodeAt(0));
+      inst = await WebAssembly.instantiate(bytes, {});
+    } else {
+      inst = await WebAssembly.instantiate(await (await fetch('taklopp.wasm')).arrayBuffer(), {});
+    }
+    w = inst.instance.exports;
+    window.taklopp = w; // the exports, for poking at from the console
+  } catch (e) {
+    $('err').style.display = 'flex';
+    $('err').textContent = 'Could not load the game module. Run "make" in this folder to build taklopp.wasm and taklopp.wasm.js.';
+    return;
+  }
+
+  const S = i => w.stat(i);
+  const W = w.fbw(), H = w.fbh(), HZ = S(11);
+  canvas.width = W;
+  canvas.height = H;
+  function layout() {
+    const s = Math.min(view.clientWidth / W, view.clientHeight / H);
+    const scale = s >= 1 ? Math.floor(s) : s;
+    canvas.style.width = W * scale + 'px';
+    canvas.style.height = H * scale + 'px';
+    $('stage').style.fontSize = Math.max(9, Math.min(16, 4 + scale * 3)) + 'px';
+  }
+  new ResizeObserver(layout).observe(view);
+
+  const fmt = t => {
+    if (!t) return '–:––.––';
+    const s = t / HZ, m = Math.floor(s / 60), r = s - m * 60;
+    return m + ':' + (r < 10 ? '0' : '') + r.toFixed(2);
+  };
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+  };
+
+  // ---- streets ----
+  let level = 0, lastNewBest = 0, paused = false;
+  function start(n) {
+    w.init(Math.max(1, Math.floor(n) || 1));
+    level = 0;
+    watchLevel();
+  }
+  function watchLevel() {
+    if (S(1) === level) return;
+    level = S(1);
+    w.set_best(+(store.get('taklopp-best-' + level) || 0));
+    lastNewBest = S(4);
+    if (!S(9)) store.set('taklopp-street', String(level));
+    try { history.replaceState(null, '', '#' + level); } catch (e) {}
+  }
+  const blur = e => e && e.currentTarget && e.currentTarget.blur();
+  function setPause(p) { paused = p; w.pause(p ? 1 : 0); $('pause').classList.toggle('on', p); }
+  $('restart').onclick = e => { w.restart(); lastNewBest = S(4); blur(e); };
+  $('next').onclick = e => { start(level + 1); blur(e); };
+  $('demo').onclick = e => { w.demo(S(9) ? 0 : 1); blur(e); };
+  $('pause').onclick = e => { setPause(!paused); blur(e); };
+  $('adv').onclick = e => { setPause(true); w.frame_advance(); blur(e); };
+  document.querySelectorAll('input[name=vw]').forEach(r => r.onchange = () => { w.view(+r.value); r.blur(); });
+  function setView(v) { w.view(v); document.querySelector(`input[name=vw][value="${v}"]`).checked = true; }
+
+  // ---- keys ----
+  const held = new Set();
+  const BITS = { ArrowLeft: 1, KeyA: 1, ArrowRight: 2, KeyD: 2, ArrowUp: 4, KeyW: 4, Space: 4, KeyZ: 4, KeyX: 4, ArrowDown: 8, KeyS: 8 };
+  function sendInput() {
+    let b = 0;
+    for (const k of held) b |= BITS[k] || 0;
+    w.input(b);
+  }
+  addEventListener('keydown', e => {
+    audioOn();
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.code in BITS && !(e.code === 'KeyD' && e.shiftKey)) { // shift-D is the demo
+      held.add(e.code); sendInput(); e.preventDefault();
+      if (S(9) && !e.repeat) w.demo(0); // a key takes the runner back from the demo
+      return;
+    }
+    if (e.repeat) return;
+    if (e.code === 'KeyD' && e.shiftKey) { w.demo(S(9) ? 0 : 1); e.preventDefault(); return; }
+    switch (e.key) {
+      case 'r': case 'R': w.restart(); lastNewBest = S(4); break;
+      case 'n': case 'N': start(level + 1); break;
+      case 'b': case 'B': if (level > 1) start(level - 1); break;
+      case 'p': case 'P': case 'Escape': setPause(!paused); break;
+      case '.': setPause(true); w.frame_advance(); break;
+      case 'm': case 'M': $('sound').checked = !$('sound').checked; break;
+      case '0': case '1': case '2': case '3': setView(+e.key); break;
+      case '?': case '/': $('app').classList.toggle('nopanel'); break;
+      default: return;
+    }
+    e.preventDefault();
+  });
+  addEventListener('keyup', e => { if (held.delete(e.code)) sendInput(); });
+  addEventListener('blur', () => { held.clear(); sendInput(); });
+
+  // ---- sound: square waves and noise, like a sound chip ----
+  let au = null;
+  function audioOn() {
+    if (au) { if (au.ctx.state === 'suspended') au.ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const c = new AC();
+    const master = c.createGain(); master.gain.value = 0.22; master.connect(c.destination);
+    const nb = c.createBuffer(1, c.sampleRate / 2, c.sampleRate), d = nb.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    au = { ctx: c, master, noise: nb };
+  }
+  // a square-wave note that slides from f0 to f1
+  function blip(f0, f1, dur, vol = 0.5, type = 'square', at = 0) {
+    const c = au.ctx, t = c.currentTime + at;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(au.master); o.start(t); o.stop(t + dur + 0.02);
+  }
+  function hiss(dur, freq, vol = 0.5, at = 0) {
+    const c = au.ctx, t = c.currentTime + at;
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = au.noise; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 1.2;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    s.connect(f); f.connect(g); g.connect(au.master); s.start(t); s.stop(t + dur + 0.02);
+  }
+  // a little tune for the bell: our own, in C major
+  const TUNE = [[523, .1], [659, .1], [784, .1], [1047, .2], [0, .05], [784, .1], [1047, .35]];
+  function tune() {
+    let at = 0;
+    for (const [f, d] of TUNE) { if (f) { blip(f, f, d * 0.95, 0.35, 'square', at); blip(f / 2, f / 2, d * 0.95, 0.25, 'triangle', at); } at += d; }
+  }
+  function sound() {
+    const s = w.sfx();
+    if (!au || !$('sound').checked || !s) return;
+    if (s & 1) blip(330, 660, 0.12, 0.35);
+    if (s & 2) hiss(0.06, 400, 0.4);
+    if (s & 4) { blip(1320, 1320, 0.05, 0.3); blip(1760, 1760, 0.12, 0.3, 'square', 0.05); }
+    if (s & 8) { blip(600, 150, 0.15, 0.45); hiss(0.1, 900, 0.4); }
+    if (s & 16) { blip(500, 60, 0.6, 0.45, 'square'); hiss(0.3, 300, 0.4); }
+    if (s & 32) { blip(784, 784, 0.08, 0.3); blip(988, 988, 0.15, 0.3, 'square', 0.08); }
+    if (s & 64) tune();
+    if (s & 128) hiss(0.12, 2500, 0.25);
+    if (s & 256) blip(180, 120, 0.08, 0.4);
+  }
+
+  // ---- the HUD ----
+  function hud() {
+    const st = S(0), demo = S(9);
+    $('tl').innerHTML = (demo ? '<b>THE PROOF</b>   ' : '') + `street <b>${S(1)}</b>   buttons <b>${S(5)}</b>/${S(6)}` + (S(7) ? `   falls <b>${S(7)}</b>` : '');
+    $('tr').innerHTML = `<b>${S(2) ? fmt(S(2)) : '0:00.00'}</b>\nbest ${fmt(S(3))}`;
+    let mid = '', sub = '';
+    const m = msg();
+    if (demo && st === 0) { mid = 'THE PROOF'; sub = 'the keys the solver found · any key to take over'; }
+    else if (demo) { mid = ''; sub = ''; }
+    else if (st === 0) { mid = 'STREET ' + S(1); sub = m; }
+    else if (st === 3) { mid = m; sub = S(4) > lastShown ? 'a new best time: ' + fmt(S(3)) : fmt(S(2)); }
+    else if (paused) { mid = 'PAUSED'; sub = 'P to go on · . steps one frame'; }
+    else sub = m;
+    if (demo && st === 3) { mid = m; sub = ''; }
+    $('mid').textContent = mid;
+    $('sub').textContent = sub;
+  }
+  let lastShown = 0;
+  const dec = new TextDecoder();
+  function msg() {
+    const p = w.msg(), b = new Uint8Array(w.memory.buffer, p, 64);
+    let n = 0; while (n < 64 && b[n]) n++;
+    return dec.decode(b.subarray(0, n));
+  }
+
+  // ---- the ring, as the panel shows it ----
+  const ring = $('ring'), rctx = ring.getContext('2d');
+  const RW = w.vrw(), RH = w.vrh(), RC = RW / 16, RR = RH / 16;
+  ring.width = RW; ring.height = RH;
+  const rimg = new ImageData(RW, RH), r32 = new Uint32Array(rimg.data.buffer);
+  const flash = new Float32Array(RC * RR);
+  function drawRing() {
+    const v = new Uint8Array(w.memory.buffer, w.vram(), RW * RH);
+    const pal = new Uint32Array(w.memory.buffer, w.pal(), 64);
+    const sky = pal[3] | 0xff000000;
+    for (let i = 0; i < RW * RH; i++) r32[i] = v[i] ? pal[v[i]] | 0xff000000 : sky;
+    rctx.putImageData(rimg, 0, 0);
+    const nw = new Uint8Array(w.memory.buffer, w.vram_new(), RC * RR);
+    for (let i = 0; i < RC * RR; i++) if (nw[i]) flash[i] = 1;
+    rctx.lineWidth = 1;
+    for (let i = 0; i < RC * RR; i++) if (flash[i] > 0.05) {
+      rctx.fillStyle = `rgba(255,211,92,${0.55 * flash[i]})`;
+      rctx.fillRect((i % RC) * 16, Math.floor(i / RC) * 16, 16, 16);
+      flash[i] *= 0.9;
+    }
+    // the screen's window, wrapping round the ring
+    const sx = S(14), sy = S(15);
+    rctx.strokeStyle = '#fff';
+    for (const ox of [0, -RW]) for (const oy of [0, -RH]) rctx.strokeRect(sx + ox + .5, sy + oy + .5, W - 1, H - 1);
+  }
+
+  // ---- the panel ----
+  const hex = (v, pad) => (v < 0 ? '−' : '') + Math.abs(v).toString(16).toUpperCase().padStart(pad, '0');
+  const subpx = v => { const a = Math.abs(v); return (v < 0 ? '−' : '') + (a >> 8) + '.' + (a & 255).toString(16).toUpperCase().padStart(2, '0'); };
+  let painted = 0, paintFrames = 0, ms = 0;
+  function panel() {
+    $('drawn').textContent = S(12);
+    $('full').textContent = (Math.ceil(W / 16) + 1) * Math.ceil(H / 16) + ' tiles';
+    $('total').textContent = S(13).toLocaleString('en');
+    $('scroll').textContent = `${S(14)}, ${S(15)} px`;
+    $('bg').textContent = S(16).toLocaleString('en') + ' of ' + (W * H).toLocaleString('en');
+    $('pos').textContent = `${subpx(S(19))}, ${subpx(S(20))}`;
+    $('vel').textContent = `${hex(S(21), 3)}, ${hex(S(22), 3)}`;
+    $('gnd').textContent = S(23) ? 'yes' : 'no';
+    $('coy').textContent = `${S(24)} / ${S(39)} frames`;
+    $('buf').textContent = `${S(25)} / ${S(40)} frames`;
+    $('ticks').textContent = S(18);
+    $('ms').textContent = ms.toFixed(2) + ' ms';
+    $('lvl').textContent = S(1) + ' (seed ' + (S(36) >>> 0) + ')';
+    $('len').textContent = S(30) + ' tiles';
+    $('bld').textContent = `${S(34)} / ${S(35)}`;
+    $('att').textContent = S(29);
+    $('nodes').textContent = S(42) ? S(27).toLocaleString('en') : 'none found';
+    $('stime').textContent = fmt(S(28));
+    $('best').textContent = fmt(S(3));
+    $('demo').classList.toggle('on', !!S(9));
+  }
+
+  // ---- loop ----
+  let last = performance.now(), frame = 0;
+  function tick(now) {
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    const t0 = performance.now();
+    w.step(dt);
+    w.render();
+    ms = ms * 0.9 + (performance.now() - t0) * 0.1;
+    ctx.putImageData(new ImageData(new Uint8ClampedArray(w.memory.buffer, w.fb(), W * H * 4), W, H), 0, 0);
+    watchLevel();
+    const nb = S(4);
+    if (nb !== lastNewBest) { lastShown = lastNewBest; lastNewBest = nb; store.set('taklopp-best-' + level, String(S(3))); }
+    if (S(0) !== 3) lastShown = lastNewBest;
+    painted += S(12); paintFrames += S(18) ? 1 : 0;
+    sound();
+    hud();
+    if (!$('app').classList.contains('nopanel')) {
+      drawRing();
+      if (++frame % 6 === 0) panel();
+      if (frame % 60 === 0) {
+        const full = (Math.ceil(W / 16) + 1) * Math.ceil(H / 16) * Math.max(1, paintFrames);
+        $('bari').style.width = Math.min(100, painted / full * 100).toFixed(1) + '%';
+        painted = paintFrames = 0;
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  start(location.hash.length > 1 ? +location.hash.slice(1) : +(store.get('taklopp-street') || 1));
+  layout();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
