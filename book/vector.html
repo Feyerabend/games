@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The vector beam</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<p class="kicker">Chapter 8 · Bogser</p>
+<h1>The vector beam</h1>
+<p class="dek">Some arcade screens had no lines and no pixels. Their beam went only where there was something to draw, in straight strokes, like a pen. The program did not draw a picture; it wrote the pen a list of moves.</p>
+
+<h2>A pen of light, 1962 to 1979</h2>
+<p>The first video game with a following, <em>Spacewar!</em> (<a href="before.html">Chapter 1</a>), ran on a screen that could put a dot anywhere you asked. It did not sweep line by line like a television. The computer named a point, and the beam went there. A ship was a handful of such points, plotted again and again, fast enough to look solid.</p>
+<p>In the arcades this idea returned as the <em>vector</em> monitor. Cinematronics' <em>Space Wars</em> of 1977 used one. Atari followed in 1979 with <em>Lunar Lander</em> and then <em>Asteroids</em>, whose rocks and ship were thin, bright lines on a black glass that no television could match. <em>Battlezone</em> (1980), <em>Tempest</em> (1981) and <em>Star Wars</em> (1983) used the same kind of screen, and in 1982 the Vectrex brought one into the home, built into the console.</p>
+
+<h2>The limit: time, not memory</h2>
+<p>A vector screen solves the problem of <a href="counters.html">Chapter 6</a> and <a href="beam.html">Chapter 7</a> in another way. There is still no picture memory. But the beam is not tied to a fixed sweep, so dark parts of the screen cost nothing. Only what is drawn costs, and what it costs is <em>time</em>: the beam moves at a limited speed, so a long line takes longer than a short one. Moving the beam with its light off, from the end of one shape to the start of the next, takes time as well.</p>
+<p>The phosphor on the glass glows only for a short while after the beam has passed. So the whole picture must be drawn again and again, many times a second. If there is too much to draw, the beam cannot get round in time, and the picture flickers.</p>
+
+<h2>The display list</h2>
+<p>The processor in these games was too slow to steer the beam itself. Next to it sat a <em>vector generator</em>, a small special-purpose machine with its own instruction set. The processor wrote a <em>display list</em> into memory, and the generator ran it, steering the beam. In Atari's machine the instructions had names like <code>VCTR</code>, draw a line; <code>LABS</code>, jump to a place; <code>JSRL</code> and <code>RTSL</code>, call a subroutine and return; and <code>HALT</code>.</p>
+<p>The subroutines were the clever part. Shapes that never change, the letters and digits, the rocks, a ship, were written once into ROM. To draw a rock, the list jumped to where the rock should be and called the rock's subroutine: two instructions instead of a dozen. The list for a whole screen could be short, and the processor had little to write each frame.</p>
+<p>Bogser's invented generator works the same way, with instructions of its own:</p>
+<pre><code>ABS   300, 700        ; jump there, beam off
+SCALE 16/16           ; full size
+JSR   pod             ; a pod, from ROM
+ABS   512, 512
+VEC   40, 0    i12    ; a line 40 units right, brightness 12
+VEC   0, -40   dark   ; a move with the beam off
+DOT   i15, 3 µs       ; stand still and glow
+HALT</code></pre>
+
+<figure>
+  <div class="box"><canvas id="vlist"></canvas></div>
+  <div class="ctl">
+    <button id="vplay">▶ draw</button>
+    <label>speed <input type="range" id="vsp" min="0" max="100" value="35"></label>
+    <label><input type="checkbox" id="vdark" checked> show the dark moves</label>
+  </div>
+  <figcaption><b>Figure 8.1.</b> A display list and the beam running it. The list on the right jumps, draws, calls a ROM symbol twice (a pod), and halts; the highlighted instruction is the one the beam is on. Dark moves are the dashed red lines: the beam travels them with its light off, and they take time all the same. The glow fades behind the beam, as the phosphor does.</figcaption>
+</figure>
+
+<h2>Beam time</h2>
+<p>Every line costs time in proportion to its length, and so does every dark move. Every instruction costs a little more to fetch, and every jump costs time for the deflection to settle. Add it all up and you have the time one picture takes to draw. If that is under a sixtieth of a second, the picture is renewed sixty times a second and looks steady. If it is over, the next refresh starts late, and the screen is renewed only thirty times a second. A fast phosphor then has time to fade between refreshes, and the picture flickers.</p>
+<p>That is why programmers drew things in a sensible order, each object starting near where the last one ended, so that the dark moves were short. It is also why busy moments in some vector games flicker: more rocks, more shots, more lines than the beam can cover in time.</p>
+
+<figure>
+  <div class="box"><canvas id="vtime"></canvas></div>
+  <div class="ctl">
+    <label>rocks <input type="range" id="trocks" min="2" max="40" value="10"></label>
+    <label><input type="checkbox" id="tsort" checked> nearest next</label>
+    <label>phosphor <select id="ttau"><option value="1">1 ms</option><option value="5" selected>5 ms</option><option value="40">40 ms</option></select></label>
+  </div>
+  <figcaption><b>Figure 8.2.</b> Above: a screen of rocks and the path of the beam through them. In the middle, the time it takes, lit lines and dark moves, against a sixtieth of a second. Below: the light from one point of a line over a tenth of a second. The beam strikes it once per refresh, and the phosphor fades in between. Add rocks or turn off the nearest-next order until the drawing takes more than a sixtieth: the refresh drops to 30 a second, and with a fast phosphor the light falls nearly to nothing between strikes.</figcaption>
+</figure>
+
+<h2>Phosphor</h2>
+<p>Where the beam strikes, the phosphor takes up energy and gives it off again as light, fading away over a few milliseconds. Different phosphors fade at different rates. A fast one keeps moving objects sharp but flickers if it is not refreshed often. A slow one smooths flicker but leaves trails behind anything that moves. A line that the beam draws slowly is brighter, because the beam dwells on each point longer, and a dot, where the beam stands still, is brightest of all. Vector games used this: the shots in many of them were single dots, and they shone.</p>
+
+<div class="aside"><h4>Turning things</h4>
+<p>A ROM symbol has one shape. To draw it turned, the processor must work out new vectors, with a multiplication for each corner, which an 8-bit processor of 1979 did slowly. One way round is to keep several ready-turned copies of a shape in ROM and call the one closest to the angle. Another is to turn only the few shapes that must turn, the player's ship most of all, and leave everything else as it is. Bogser does the second: the pods, the rocks, the letters and the planet come from ROM, while the tug, the station and the line are written fresh each frame.</p></div>
+
+<h2>Bogser</h2>
+<p>Bogser is a new game for an invented machine of this kind. You fly a tug in orbit around a planet, hook drifting cargo pods onto a line, and tow the swinging chain to a station. The longer the chain, the more it is worth and the harder it is to handle. The vector generator is simulated in time: every instruction takes as long as its beam move, a refresh waits for the 60 Hz pulse, and the phosphor stores the beam's energy and gives it off as light. Its panel shows the beam's path with the dark moves, the beam slowed ten thousand times, the time of each object against a sixtieth of a second, and the display list itself, word by word.</p>
+
+<div class="play"><b>BOGSER</b><span>Turn to view 5 to see the dark moves. Then crowd the sky with stars, or slow the beam, and watch the refresh drop to 30 a second.</span><a class="go" href="../bogser/">play ▸</a></div>
+
+<h2>After</h2>
+<p>Vector monitors were expensive, hard to keep in tune and could not fill an area with colour. By the mid-1980s raster screens with enough memory for a whole picture had overtaken them, and the last big vector arcade games appeared around 1983. The Vectrex left the shops in 1984.</p>
+<p>The way of drawing did not go away. Home computers drew 3D as lines on their pixel screens, with a fast line routine in place of the beam, as in <a href="lines.html">Chapter 10</a>. And the display list lived on: today's graphics chips are also fed lists of commands, written by one processor and carried out by another, while the first is already preparing the next.</p>
+</main>
+<script src="book.js"></script>
+<script>
+// Figure 8.1: a display list, run by a beam
+(function () {
+  const cv = document.getElementById('vlist'), W = 640, H = 300;
+  const ctx = figCanvas(cv, W, H);
+  const $ = id => document.getElementById(id);
+  const POD = [['V', 0, 18, 0], ['V', 18, -18, 13], ['V', -18, -18, 13], ['V', -18, 18, 13], ['V', 18, 18, 13], ['R']];
+  const LIST = [
+    ['A', 70, 210], ['J', 'pod'], ['A', 150, 120], ['J', 'pod'],
+    ['A', 230, 90], ['V', 40, 0, 12], ['V', 0, 40, 12], ['V', -40, 0, 12], ['V', 0, -40, 12],
+    ['V', 20, -30, 0], ['D', 15], ['A', 300, 250], ['V', -60, 0, 8], ['H'],
+  ];
+  const T_UNIT = 1, T_FETCH = 3, T_JUMP = 8;
+  // flatten into timed beam moves
+  const steps = [];
+  (function () {
+    let x = 160, y = 150;
+    const run = (list, top) => {
+      for (const ins of list) {
+        if (ins[0] === 'A') { const d = Math.max(Math.abs(ins[1] - x), Math.abs(ins[2] - y)); steps.push({ top, x0: x, y0: y, x1: ins[1], y1: ins[2], lit: 0, t: T_FETCH + T_JUMP + d * T_UNIT / 2 }); x = ins[1]; y = ins[2]; }
+        else if (ins[0] === 'V') { const d = Math.max(Math.abs(ins[1]), Math.abs(ins[2])); steps.push({ top, x0: x, y0: y, x1: x + ins[1], y1: y + ins[2], lit: ins[3], t: T_FETCH + d * T_UNIT }); x += ins[1]; y += ins[2]; }
+        else if (ins[0] === 'D') steps.push({ top, x0: x, y0: y, x1: x, y1: y, lit: ins[1], dot: 1, t: T_FETCH + 12 });
+        else if (ins[0] === 'J') { steps.push({ top, x0: x, y0: y, x1: x, y1: y, lit: 0, t: T_FETCH }); run(POD, top); }
+        else if (ins[0] === 'R' || ins[0] === 'H') steps.push({ top, x0: x, y0: y, x1: x, y1: y, lit: 0, t: T_FETCH });
+      }
+    };
+    LIST.forEach((ins, k) => run([ins], k));
+  })();
+  const total = steps.reduce((a, s) => a + s.t, 0);
+  const glow = new Float32Array(120 * 100);   // a small phosphor, 3 px cells
+  let t = 0, playing = true, last = 0;
+  const fmt = ins => ins[0] === 'A' ? `ABS   ${ins[1]}, ${ins[2]}` : ins[0] === 'V' ? `VEC   ${ins[1]}, ${ins[2]}  ${ins[3] ? 'i' + ins[3] : 'dark'}` :
+    ins[0] === 'J' ? 'JSR   pod' : ins[0] === 'D' ? `DOT   i${ins[1]}` : 'HALT';
+  function deposit(x0, y0, x1, y1, e) {
+    const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0)));
+    for (let i = 0; i <= n; i++) {
+      const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n;
+      const cx = Math.floor(x / 3), cy = Math.floor(y / 3);
+      if (cx >= 0 && cy >= 0 && cx < 120 && cy < 100) glow[cy * 120 + cx] = Math.min(1.6, glow[cy * 120 + cx] + e / (n + 1));
+    }
+  }
+  function at(tt) {     // which step, and how far through it
+    let a = 0;
+    for (let i = 0; i < steps.length; i++) { if (tt < a + steps[i].t) return [i, (tt - a) / steps[i].t]; a += steps[i].t; }
+    return [steps.length - 1, 1];
+  }
+  function frame(now) {
+    const dt = last ? Math.min(0.1, (now - last) / 1000) : 0; last = now;
+    const sp = +$('vsp').value, rate = 20 * Math.pow(10, sp / 50);
+    if (playing) {
+      const t0 = t, t1 = t + dt * rate;
+      // deposit light along what the beam covered
+      let [i0, f0] = at(t0 % total), [i1, f1] = at(t1 % total);
+      if (t1 % total < t0 % total) { i1 = steps.length - 1; f1 = 1; }
+      for (let i = i0; i <= i1; i++) {
+        const s = steps[i], a = i === i0 ? f0 : 0, b = i === i1 ? f1 : 1;
+        if (!s.lit) continue;
+        const xa = s.x0 + (s.x1 - s.x0) * a, ya = s.y0 + (s.y1 - s.y0) * a, xb = s.x0 + (s.x1 - s.x0) * b, yb = s.y0 + (s.y1 - s.y0) * b;
+        deposit(xa, ya, xb, yb, s.lit / 15 * (s.dot ? 8 : 2.5) * Math.max(1, Math.hypot(xb - xa, yb - ya)) / 3);
+      }
+      t = t1;
+      const fade = Math.pow(0.5, dt * rate / 160);
+      for (let i = 0; i < glow.length; i++) glow[i] *= fade;
+    }
+    draw();
+    requestAnimationFrame(frame);
+  }
+  function draw() {
+    const C = figColors(), dark = $('vdark').checked;
+    ctx.fillStyle = '#05070a'; ctx.fillRect(0, 0, W, H);
+    for (let y = 0; y < 100; y++) for (let x = 0; x < 120; x++) {
+      const g = glow[y * 120 + x];
+      if (g < 0.02) continue;
+      ctx.fillStyle = `rgba(215,235,255,${Math.min(1, g)})`;
+      ctx.fillRect(x * 3, y * 3, 3, 3);
+    }
+    if (dark) {
+      ctx.strokeStyle = '#ff6050'; ctx.setLineDash([3, 4]); ctx.lineWidth = 1;
+      for (const s of steps) if (!s.lit && (s.x0 !== s.x1 || s.y0 !== s.y1)) { ctx.beginPath(); ctx.moveTo(s.x0, s.y0); ctx.lineTo(s.x1, s.y1); ctx.stroke(); }
+      ctx.setLineDash([]);
+    }
+    const [i, f] = at(t % total), s = steps[i];
+    const bx = s.x0 + (s.x1 - s.x0) * f, by = s.y0 + (s.y1 - s.y0) * f;
+    ctx.strokeStyle = s.lit ? '#ffffff' : '#ff6050'; ctx.beginPath(); ctx.arc(bx, by, 5, 0, 7); ctx.stroke();
+    // the list
+    ctx.font = '13px ui-monospace, Menlo, monospace';
+    LIST.forEach((ins, k) => {
+      const y = 20 + k * 19;
+      if (k === s.top) { ctx.fillStyle = 'rgba(255,211,92,0.18)'; ctx.fillRect(380, y - 14, 250, 18); }
+      ctx.fillStyle = k === s.top ? '#ffd35c' : '#aab2be';
+      ctx.fillText(String(k).padStart(2) + '  ' + fmt(ins), 388, y);
+    });
+  }
+  $('vplay').onclick = () => { playing = !playing; $('vplay').textContent = playing ? '❚❚ pause' : '▶ draw'; };
+  $('vplay').textContent = '❚❚ pause';
+  requestAnimationFrame(frame);
+})();
+
+// Figure 8.2: beam time, the refresh, and the phosphor's light
+(function () {
+  const cv = document.getElementById('vtime'), W = 640, H = 420;
+  const ctx = figCanvas(cv, W, H);
+  const $ = id => document.getElementById(id);
+  const rng = figRng(7);
+  const rocks = [];
+  for (let i = 0; i < 40; i++) rocks.push([20 + rng() * 280, 20 + rng() * 150, 8 + rng() * 8]);
+  const T_UNIT = 0.8e-3, T_FETCH = 1e-3, T_SET = 6e-3;     // ms per unit (of 1024 across), per instruction, per jump
+  const UNIT = 1024 / 320;                                 // the little screen is 320 wide
+  function draw() {
+    const C = figColors(), n = +$('trocks').value, sorted = $('tsort').checked, tau = +$('ttau').value;
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+    // the screen and the path
+    const sel = rocks.slice(0, n), order = [];
+    if (sorted) {
+      const used = new Array(n).fill(false);
+      let cx = 160, cy = 95;
+      for (let k = 0; k < n; k++) {
+        let b = -1, bd = 1e9;
+        for (let j = 0; j < n; j++) if (!used[j]) { const d = Math.max(Math.abs(sel[j][0] - cx), Math.abs(sel[j][1] - cy)); if (d < bd) { bd = d; b = j; } }
+        used[b] = true; order.push(b); cx = sel[b][0]; cy = sel[b][1];
+      }
+    } else for (let j = 0; j < n; j++) order.push(j);
+    ctx.fillStyle = '#05070a'; ctx.fillRect(10, 10, 320, 190);
+    let lit = 0, darkU = 0, ins = 0, px = 160, py = 95;
+    ctx.setLineDash([3, 4]); ctx.strokeStyle = '#ff6050'; ctx.lineWidth = 1;
+    for (const j of order) {
+      const [x, y, r] = sel[j];
+      ctx.beginPath(); ctx.moveTo(10 + px, 10 + py); ctx.lineTo(10 + x + r, 10 + y); ctx.stroke();
+      darkU += Math.max(Math.abs(x + r - px), Math.abs(y - py)) * UNIT;
+      px = x + r; py = y;
+      lit += 2 * Math.PI * r * UNIT * 1.1; ins += 10;
+    }
+    ctx.setLineDash([]);
+    ctx.strokeStyle = '#dbe8ff';
+    for (const j of order) {
+      const [x, y, r] = sel[j];
+      ctx.beginPath();
+      for (let k = 0; k <= 9; k++) { const a = k / 9 * 2 * Math.PI, rr = r * (0.8 + 0.2 * ((k * 7 + j) % 3) / 2); ctx.lineTo(10 + x + rr * Math.cos(a), 10 + y + rr * Math.sin(a)); }
+      ctx.stroke();
+    }
+    // the time
+    const base = 6;                                      // the rest of a screen: text, a ship, a planet
+    const tLit = lit * T_UNIT, tDark = darkU * T_UNIT + n * T_SET, tIns = ins * T_FETCH;
+    const tot = base + tLit + tDark + tIns; cv.dataset.ms = tot.toFixed(1);
+    const frame = 1000 / 60, period = tot <= frame ? frame : 2 * frame;
+    const BX = 350, BW = 270, sc = BW / (2.2 * frame);
+    ctx.font = '12px ui-monospace, Menlo, monospace';
+    let x = BX;
+    [[base, C.faint, 'the rest'], [tLit, '#dbe8ff', 'lit'], [tIns, C.b, 'fetch'], [tDark, '#ff6050', 'dark']].forEach(([v, col, name], k) => {
+      ctx.fillStyle = col; ctx.fillRect(x, 30, v * sc, 26); x += v * sc;
+      ctx.fillText(`${name} ${v.toFixed(1)} ms`, BX + (k % 2) * 140, 80 + (k >> 1) * 18);
+    });
+    for (let f = 1; f <= 2; f++) {
+      const fx = BX + f * frame * sc;
+      ctx.strokeStyle = C.e; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(fx, 20); ctx.lineTo(fx, 62); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = C.soft; ctx.fillText(f + '/60 s', fx - 20, 16);
+    }
+    ctx.fillStyle = tot > frame ? C.e : C.ink;
+    ctx.font = '14px ui-monospace, Menlo, monospace';
+    ctx.fillText(`${tot.toFixed(1)} ms a picture`, BX, 130);
+    ctx.fillText(`renewed ${tot > frame ? 30 : 60} times a second`, BX, 150);
+    // the light from one point over 100 ms
+    const GX = 40, GY = 230, GW = W - 60, GH = 160, span = 100;
+    ctx.strokeStyle = C.rule; ctx.beginPath(); ctx.moveTo(GX, GY); ctx.lineTo(GX, GY + GH); ctx.lineTo(GX + GW, GY + GH); ctx.stroke();
+    ctx.fillStyle = C.soft; ctx.font = '12px ui-monospace, Menlo, monospace';
+    ctx.fillText('light from one point', GX, GY - 8);
+    ctx.fillText('0', GX - 4, GY + GH + 14); ctx.fillText('100 ms', GX + GW - 40, GY + GH + 14);
+    ctx.strokeStyle = C.a; ctx.lineWidth = 2; ctx.beginPath();
+    let s = 0;
+    const strikeAt = 3, dtp = 0.2;
+    for (let tt = 0; tt <= span; tt += dtp) {
+      const k = Math.floor((tt - strikeAt) / period), local = tt - strikeAt - k * period;
+      if (tt >= strikeAt && local < dtp) s += 1;
+      s *= Math.exp(-dtp / tau);
+      const yv = GY + GH - Math.min(1, s * (5 / tau) * 0.8 + (local < dtp && tt >= strikeAt ? 0 : 0)) * GH;
+      if (tt === 0) ctx.moveTo(GX, yv); else ctx.lineTo(GX + tt / span * GW, yv);
+    }
+    ctx.stroke(); ctx.lineWidth = 1;
+  }
+  ['trocks', 'tsort', 'ttau'].forEach(id => $(id).addEventListener('input', draw));
+  $('tsort').onchange = draw; $('ttau').onchange = draw;
+  window.addEventListener('themechange', draw);
+  draw();
+})();
+</script>
+</body>
+</html>

@@ -9,6 +9,7 @@
     ['Part I · History', 'after.html', 'After: 1990 to now'],
     ['Part II · Technology', 'counters.html', 'Games without a program'],
     ['Part II · Technology', 'beam.html', 'Racing the beam'],
+    ['Part II · Technology', 'vector.html', 'The vector beam'],
     ['Part II · Technology', 'small.html', 'Working small'],
     ['Part II · Technology', 'lines.html', 'Lines, normals and seeds'],
     ['Part II · Technology', 'dungeons.html', 'Dungeons by rule'],

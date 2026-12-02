@@ -8,7 +8,7 @@
 </head>
 <body>
 <main>
-<p class="kicker">Chapter 10 · Stollgång</p>
+<p class="kicker">Chapter 11 · Stollgång</p>
 <h1>Dungeons by rule</h1>
 <p class="dek">A level nobody designed, which is still fair to play: rooms by splitting, caves by a simple automaton, sight that never looks behind walls, and monsters that find you by walking downhill.</p>
 
@@ -29,13 +29,13 @@
     <label>stage <input type="range" id="gs" min="0" max="6" value="6"></label>
     <button type="button" id="gn">new seed</button>
   </div>
-  <figcaption><b>Figure 10.1.</b> The two generators, stage by stage. <span id="gcap"></span></figcaption>
+  <figcaption><b>Figure 11.1.</b> The two generators, stage by stage. <span id="gcap"></span></figcaption>
 </figure>
 
 <h2>Caves by an automaton</h2>
 <p>Natural caves need a different method. Start with the level filled with random noise: each cell rock with a probability of about 45 percent. Then apply one simple rule to every cell at once: <em>a cell becomes rock if at least five of the nine cells in its 3 × 3 neighbourhood are rock, otherwise floor.</em> Repeat four or five times. Isolated specks of rock dissolve, isolated holes fill in, and the noise clumps into smooth caverns and passages. This is a <em>cellular automaton</em>, the same family of rules as John Conway's Game of Life (1970).</p>
 <p>The rule makes caves that look right, but it promises nothing about connections. Some caverns end up sealed off. So after the automaton, a <em>flood fill</em> labels each separate cave: start at a floor cell, spread to every floor neighbour, and give the region a number. Tiny regions are filled in. The rest are joined to the largest by digging a tunnel. Stollgång's tests caught a subtle ordering bug here: if a tunnel runs through a speck before the speck is filled, filling the speck cuts the tunnel. The specks have to go first.</p>
-<p>Because every random number is drawn in the same order whether the generator runs to the end or stops early, both generators can be paused at any stage and still show the same level. Figure 10.1 and the panel in Stollgång both use that.</p>
+<p>Because every random number is drawn in the same order whether the generator runs to the end or stops early, both generators can be paused at any stage and still show the same level. Figure 11.1 and the panel in Stollgång both use that.</p>
 
 <h2>Sight: recursive shadowcasting</h2>
 <p>In a dark mine you see what your lamp reaches and nothing behind walls. The obvious way to compute that is to cast a ray from your eye to every cell in range and stop at the first wall. That looks at the same cells many times, and rays that are close together can disagree, giving holes and asymmetric sight.</p>
@@ -49,7 +49,7 @@
     <label><input type="radio" name="fm" value="flee"> flee map</label>
     <label>lamp <input type="range" id="fr" min="2" max="14" value="8"></label>
   </div>
-  <figcaption><b>Figure 10.2.</b> Click or tap to move the eye. <em>What you see</em> marks the cells shadowcasting found visible. Cells it examined but found hidden are shaded lighter, and cells it never visited are left dark. <em>Distance map</em> shows every cell's walking distance from you, the map the monsters walk downhill on. <em>Flee map</em> shows the map for running away, described below.</figcaption>
+  <figcaption><b>Figure 11.2.</b> Click or tap to move the eye. <em>What you see</em> marks the cells shadowcasting found visible. Cells it examined but found hidden are shaded lighter, and cells it never visited are left dark. <em>Distance map</em> shows every cell's walking distance from you, the map the monsters walk downhill on. <em>Flee map</em> shows the map for running away, described below.</figcaption>
 </figure>
 
 <h2>Monsters: Dijkstra maps</h2>
@@ -57,7 +57,7 @@
 <p>The same map does other jobs when it is changed. Multiply every number by about −1.2 and let the values settle: now downhill leads <em>away</em> from you, and toward open ground rather than into the nearest dead end, because the settling lets distant open areas pull harder. Wounded monsters use that map to flee. Put the goals at the edge of the unexplored area instead of at the player, and downhill leads to the nearest unknown cell; Stollgång's auto-explore key walks that map. The ladder down is placed at the highest number on a map started from the ladder up, so the two are as far apart as the level allows.</p>
 
 <h3>Speed as energy</h3>
-<p>Turn-based games still need some monsters to be faster than others. Each turn, every creature gains energy equal to its speed and acts once for every 100 it has saved. A bat at speed 200 acts twice for each of your turns. A troll at 60 skips two turns in five. It is a fixed timestep (<a href="small.html">Chapter 8</a>) for a game that has no clock.</p>
+<p>Turn-based games still need some monsters to be faster than others. Each turn, every creature gains energy equal to its speed and acts once for every 100 it has saved. A bat at speed 200 acts twice for each of your turns. A troll at 60 skips two turns in five. It is a fixed timestep (<a href="small.html">Chapter 9</a>) for a game that has no clock.</p>
 
 <div class="play"><b>STOLLGÅNG</b><span>The panel replays how your current level was built, and overlays show the field of view and the maps.</span><a class="go" href="../stollgang/">play ▸</a></div>
 </main>

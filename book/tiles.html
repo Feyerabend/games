@@ -8,7 +8,7 @@
 </head>
 <body>
 <main>
-<p class="kicker">Chapter 13 · Taklopp</p>
+<p class="kicker">Chapter 14 · Taklopp</p>
 <h1>Tiles and the scrolling screen</h1>
 <p class="dek">How a console that could not redraw its screen in one frame still scrolled a long world smoothly at 60 frames a second, and why its jumps felt fair.</p>
 
@@ -34,7 +34,7 @@
     <label>speed <input type="range" id="rs" min="0" max="60" value="22"></label>
     <span id="rl"></span>
   </div>
-  <figcaption><b>Figure 13.1.</b> Top: a strip of the street, with the screen's window moving along it. Bottom: the ring of 22 columns in memory, with the same window, wrapping round its right edge. A column flashes when it is painted: only when a new street column comes into view. The street is many times longer than the ring, but the ring never needs to be bigger.</figcaption>
+  <figcaption><b>Figure 14.1.</b> Top: a strip of the street, with the screen's window moving along it. Bottom: the ring of 22 columns in memory, with the same window, wrapping round its right edge. A column flashes when it is painted: only when a new street column comes into view. The street is many times longer than the ring, but the ring never needs to be bigger.</figcaption>
 </figure>
 
 <h2>Layers behind</h2>
@@ -48,7 +48,7 @@
 
 <h2>Jumps that feel fair</h2>
 <p>A scrolling world is only half of a platform game. The other half is how the runner moves, and here the 1980s discovered rules that players never see but always feel.</p>
-<p><b>Momentum.</b> The runner does not start or stop at once. Each frame the speed grows a little toward a maximum, and friction slows it when you let go. Turning round at speed skids. In Taklopp all of it is done in 1/256 of a pixel (<a href="small.html">Chapter 8</a>).</p>
+<p><b>Momentum.</b> The runner does not start or stop at once. Each frame the speed grows a little toward a maximum, and friction slows it when you let go. Turning round at speed skids. In Taklopp all of it is done in 1/256 of a pixel (<a href="small.html">Chapter 9</a>).</p>
 <p><b>Variable jump height.</b> A jump starts with a fixed upward speed. While the button is held and the runner is still rising, gravity is weaker, so a held jump rises higher than a tap. Let go and full gravity returns. One button gives you a hop or a leap.</p>
 <p><b>Forgiveness.</b> Players press a jump a few frames too early or too late, and blame the game when nothing happens. Later designers named two fixes. A <em>jump buffer</em> remembers a jump pressed just before landing, up to 8 frames in Taklopp, and performs it on touchdown. <em>Coyote time</em>, named after the cartoon coyote who hangs in mid-air past a cliff edge, lets you jump for a few frames after running off a ledge, 6 in Taklopp. A <em>corner nudge</em> slides you round a ceiling corner you clipped by a pixel or two instead of stopping you dead.</p>
 
@@ -59,14 +59,14 @@
     <span id="jl"></span>
     <label><input type="checkbox" id="jc" checked> coyote time</label>
   </div>
-  <figcaption><b>Figure 13.2.</b> Jump arcs from Taklopp's real numbers: an upward speed of 1220/256 px a frame, gravity of 44/256 while held and rising, and 112/256 otherwise. Drag <em>hold for</em> to change how many frames the button is held. The runner leaves the ledge at the dot and presses jump 4 frames later. With coyote time the jump still counts; without it, the runner falls.</figcaption>
+  <figcaption><b>Figure 14.2.</b> Jump arcs from Taklopp's real numbers: an upward speed of 1220/256 px a frame, gravity of 44/256 while held and rising, and 112/256 otherwise. Drag <em>hold for</em> to change how many frames the button is held. The runner leaves the ledge at the dot and presses jump 4 frames later. With coyote time the jump still counts; without it, the runner falls.</figcaption>
 </figure>
 
 <h2>Collision, one axis at a time</h2>
 <p>Moving a box through a grid of solid tiles sounds simple, and is easy to get wrong. The reliable way is to separate the axes. First move across, and if the box now overlaps a solid tile, push it back out sideways. Then move up or down, and push out vertically. Because the axes are handled separately, a wall never stops a fall, a floor never stops a run, and a corner cannot catch the box in a way that sends it the wrong way. One-way tiles such as clothes lines only count when moving down and only if the feet were above them before the move. Taklopp's tests throw 120,000 random frames of input at the runner and check that it never ends up inside a wall.</p>
 
 <h2>Proving a level can be finished</h2>
-<p>A generated level can be unfair: a gap slightly too wide, a ledge slightly too high. Taklopp checks every street before you see it, by playing it. A <em>best-first search</em> starts at the beginning. From each state it tries six choices of keys, held for five frames each. It uses the game's own physics, so the result is exact, and always expands the state that has got furthest for the least time. States that round to the same position and speed are visited only once. If the search reaches the bell, the street is kept, and its keys are saved as a demo. If not, the next seed is tried. It is the method of <a href="small.html">Chapter 8</a> at work: with a fixed timestep and integer physics, a list of keys <em>is</em> a proof.</p>
+<p>A generated level can be unfair: a gap slightly too wide, a ledge slightly too high. Taklopp checks every street before you see it, by playing it. A <em>best-first search</em> starts at the beginning. From each state it tries six choices of keys, held for five frames each. It uses the game's own physics, so the result is exact, and always expands the state that has got furthest for the least time. States that round to the same position and speed are visited only once. If the search reaches the bell, the street is kept, and its keys are saved as a demo. If not, the next seed is tried. It is the method of <a href="small.html">Chapter 9</a> at work: with a fixed timestep and integer physics, a list of keys <em>is</em> a proof.</p>
 
 <div class="play"><b>TAKLOPP</b><span>The panel shows the ring filling, the runner's numbers frame by frame, and the solver's path. <kbd>Shift-D</kbd> replays the proof.</span><a class="go" href="../taklopp/">play ▸</a></div>
 </main>
