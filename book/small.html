@@ -29,6 +29,21 @@
 <p><a href="../taklopp/">Taklopp</a> keeps every position and speed in 1/256 pixel, and its panel shows them in hexadecimal, where the last two digits are the fraction. <a href="../serpentin/">Serpentin</a> scales its roadside sprites by stepping through the source image in 16.16 fixed point: 16 bits of whole number and 16 of fraction.</p>
 <p>Fixed point has a second virtue that matters as much as speed. Whole-number arithmetic is exact and identical on every machine. Two runs with the same input give the same result to the last bit. With floating point that is harder to guarantee, because compilers and processors may round in slightly different ways. This book's games are compiled with a flag that forbids one such difference (<code>-ffp-contract=off</code>, which stops the compiler fusing a multiply and an add into one step with different rounding).</p>
 
+<h2>Multiplying without a multiply</h2>
+<p>Fixed point needs multiplications sooner or later: a speed times a time, a size times a scale. On paper a multiplication is shifts and additions, and that is how an 8-bit processor did it. To multiply <i>a</i> by <i>b</i>, look at <i>b</i>'s bits one at a time. Each bit that is set adds <i>a</i>, shifted left by that bit's place, to the total. Eight bits mean eight shifts and up to eight additions, each of them on a 16-bit total and so several instructions on an 8-bit processor. A routine of this kind for two bytes took somewhere between one and two hundred cycles, more the more bits were set.</p>
+<p>The fast way is a piece of algebra old enough that it was printed in books of tables in the nineteenth century, to help clerks multiply by hand. It is called <em>quarter squares</em>:</p>
+<pre><code>a · b = (a + b)² / 4  −  (a − b)² / 4</code></pre>
+<p>Keep a table of ⌊<i>x</i>²/4⌋ for every <i>x</i> from 0 to 510, about a kilobyte. Then a multiplication is an addition, a subtraction, two lookups and one more subtraction, and it costs the same few dozen cycles whatever the numbers are. The rounding down does no harm: <i>a</i> + <i>b</i> and <i>a</i> − <i>b</i> are both odd or both even, so the quarters that are thrown away are the same and cancel. It was a favourite of 6502 programmers, and it leads to the next section: when computing is dear, look it up.</p>
+
+<figure>
+  <div class="box"><canvas id="mul"></canvas></div>
+  <div class="ctl">
+    <label>a <input type="range" id="ma" min="0" max="255" value="113"></label>
+    <label>b <input type="range" id="mb" min="0" max="255" value="77"></label>
+  </div>
+  <figcaption><b>Figure 10.2.</b> Two ways to multiply two bytes. On the left, shift and add: one row for each bit of <i>b</i>, where a set bit adds <i>a</i> shifted to that place. On the right, quarter squares: two numbers read from one table, and their difference. The cycle counts are typical of a 6502 routine of each kind.</figcaption>
+</figure>
+
 <h2>Tables instead of formulas</h2>
 <p>A sine costs many multiplications to compute. A table of 256 sines costs 256 bytes, and looking one up costs a few cycles. 1980s games were full of such tables: sines and cosines for rotation, squares for multiplication, screen row addresses so that finding a pixel did not need a multiply, and pre-shifted copies of sprites so they could be drawn at any pixel position without shifting each byte as they went.</p>
 <p>The trade is always memory against time. On a machine with 64 KB the programmer had to choose which tables were worth their bytes. Sometimes the best trade was to avoid the formula altogether. <a href="lines.html">Chapter 11</a> shows how a spaceship can be turned without any sine at all.</p>
@@ -49,13 +64,17 @@ x ^= x &lt;&lt; 5;      /* x is the next random number */</code></pre>
 <figure>
   <div class="box"><canvas id="ts"></canvas></div>
   <div class="ctl"><label>screen rate <input type="range" id="tsr" min="30" max="144" value="75"></label><span id="tsl"></span><button type="button" id="tsj">add a hiccup</button></div>
-  <figcaption><b>Figure 10.2.</b> The fixed timestep. Top row: screen frames, arriving at whatever rate the display runs, with an occasional hiccup. Middle row: simulation ticks at exactly 60 a second. Each frame runs the ticks that have come due (lines) and draws between the last two. Bottom: the accumulator, the time owed to the simulation, which never reaches a full tick after a frame.</figcaption>
+  <figcaption><b>Figure 10.3.</b> The fixed timestep. Top row: screen frames, arriving at whatever rate the display runs, with an occasional hiccup. Middle row: simulation ticks at exactly 60 a second. Each frame runs the ticks that have come due (lines) and draws between the last two. Bottom: the accumulator, the time owed to the simulation, which never reaches a full tick after a frame.</figcaption>
 </figure>
 
 <p>With a fixed timestep the simulation is a pure function: the same state and the same input give the same next state, always. That makes two features almost free. A <em>ghost</em> or a replay is just the list of inputs, one per tick: Serpentin stores a lap as one byte a tick. A <em>proof</em> is a search over inputs: Taklopp's level generator plays each street with the real physics before you see it.</p>
 
 <h2>No library between you and the pixels</h2>
 <p>The 1980s programmer had no graphics library. The screen was memory, and drawing was writing bytes. The games in this book reproduce that on purpose. They are written in C without even the standard library (<code>-ffreestanding -nostdlib</code>): no <code>printf</code>, no <code>malloc</code>, no <code>sin</code> unless the game writes its own. Each game draws into a block of memory, an array of pixels, and the web page does nothing but copy that block to the screen once a frame. The panels beside each game show the cost of each frame in tiles, rows, pixels or samples, because when you draw every pixel yourself, you can count them.</p>
+
+<h2>After</h2>
+<p>Processors soon grew the instructions these tricks stood in for. The Motorola 68000 of the 16-bit machines could multiply in one instruction, though it still took around seventy cycles, and the ARM chip in Acorn's Archimedes of 1987 did it far faster. Floating point arrived in hardware on home machines in the 1990s, and the fixed-point habit moved to the places that stayed small: phones, consoles' sound and graphics chips, and the controllers inside everything else.</p>
+<p>The steady beat of time did not go away. In 2004 Glenn Fiedler's article "Fix your timestep!" made the accumulator of Figure 10.3 standard knowledge among game programmers. Strategy games went further. <em>Age of Empires</em> (1997) sent only the players' commands over the network, never the state of the world, and every computer ran the same simulation in lockstep from the same seed. Hundreds of archers could fight over a 28.8 kbit/s modem, because what crossed the wire was a list of inputs, exactly as in Serpentin's ghost.</p>
 
 <div class="aside"><h4>Further</h4>
 <p>What can lie below the instruction set, the microcode that interprets it, is the subject of <em>Microcode: From Wilkes's matrix to virtual machines and gates</em>. How the cost of the hardware shapes programming languages above it is the subject of <em>The Language Stack</em>, and building a machine that runs programs, step by step, of <em>Growing a Machine</em>. All are listed in <a href="sources.html">Sources</a>.</p></div>
@@ -141,6 +160,54 @@ x ^= x &lt;&lt; 5;      /* x is the next random number */</code></pre>
   document.getElementById('tsr').oninput = draw2;
   addEventListener('themechange', draw2);
   draw2();
+})();
+</script>
+<script>
+(function () {
+  // Figure 10.2: two ways to multiply two bytes
+  const cv = document.getElementById('mul'), W = 640, H = 300;
+  const ctx = figCanvas(cv, W, H);
+  const bin = (v, n) => v.toString(2).padStart(n, '0');
+  const q = x => Math.floor(x * x / 4);
+  function draw() {
+    const C = figColors();
+    const a = +document.getElementById('ma').value, b = +document.getElementById('mb').value;
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+    ctx.font = '12px ui-monospace, Menlo, monospace';
+    ctx.fillStyle = C.soft; ctx.fillText('shift and add', 16, 20); ctx.fillText('quarter squares', 360, 20);
+    let sum = 0, set = 0;
+    for (let k = 0; k < 8; k++) {
+      const on = (b >> k) & 1, y = 46 + k * 21, v = a << k;
+      if (on) { sum += v; set++; }
+      ctx.fillStyle = on ? C.ink : C.faint;
+      ctx.fillText(`bit ${k} = ${on}`, 16, y);
+      ctx.fillStyle = on ? C.b : C.faint;
+      ctx.fillText(bin(v, 16), 110, y);
+      ctx.fillText(on ? '+ ' + String(v).padStart(5) : '   ' + '·'.padStart(5), 248, y);
+    }
+    const ly = 46 + 8 * 21 - 12;
+    ctx.strokeStyle = C.ink; ctx.beginPath(); ctx.moveTo(110, ly + .5); ctx.lineTo(318, ly + .5); ctx.stroke();
+    ctx.fillStyle = C.a; ctx.fillText(bin(sum, 16), 110, ly + 18); ctx.fillText('= ' + String(sum).padStart(5), 248, ly + 18);
+    const cyc1 = 20 + 8 * 12 + set * 8;
+    ctx.fillStyle = C.ink; ctx.fillText(`${set} additions · about ${cyc1} cycles`, 16, ly + 50);
+    // quarter squares
+    const s1 = a + b, d1 = Math.abs(a - b), f1 = q(s1), f2 = q(d1), BW = 260, M = Math.max(1, f1);
+    const bar = (y, val, col, label) => {
+      ctx.fillStyle = col; ctx.fillRect(360, y, Math.max(1, BW * val / M), 16);
+      ctx.fillStyle = C.ink; ctx.fillText(label, 360, y - 6);
+    };
+    bar(58, f1, C.c, `table[${a} + ${b} = ${s1}] = ${f1}`);
+    bar(110, f2, C.d, `table[|${a} − ${b}| = ${d1}] = ${f2}`);
+    bar(162, f1 - f2, C.a, `difference = ${f1 - f2}`);
+    ctx.strokeStyle = C.rule; ctx.strokeRect(360.5, 57.5, BW, 18); ctx.strokeRect(360.5, 109.5, BW, 18); ctx.strokeRect(360.5, 161.5, BW, 18);
+    ctx.fillStyle = C.soft; ctx.fillText('table: ⌊x² / 4⌋ for x = 0 … 510', 360, 230);
+    ctx.fillStyle = C.ink; ctx.fillText('2 lookups · about 50 cycles, always', 360, ly + 50);
+    ctx.fillStyle = f1 - f2 === a * b && sum === a * b ? C.soft : '#e5484d';
+    ctx.fillText(`${a} × ${b} = ${a * b}`, 360, 204);
+  }
+  ['ma', 'mb'].forEach(id => document.getElementById(id).oninput = draw);
+  window.addEventListener('themechange', draw);
+  draw();
 })();
 </script>
 </body>

@@ -12,12 +12,29 @@
 <h1>The tilted view and the living city</h1>
 <p class="dek">Turn the map 45 degrees and squash it, and you see three sides of the world at once, with no 3D maths. Fill it with rules, and it lives.</p>
 
+<h2>Three sides at once, 1982 to 1989</h2>
+<p>Sega's <em>Zaxxon</em> (1982) was the first arcade game to show its world at a diagonal. A ship flew into a fortress seen from above and to one side, with walls to fly over and gaps to fly through, and a shadow on the floor to judge height by. The same year Gottlieb's <em>Q*bert</em> hopped down a pyramid of cubes, three faces of each visible at once. Atari's <em>Marble Madness</em> (1984) rolled a ball down slopes drawn the same way.</p>
+<p>At home the view arrived with Ultimate Play the Game's <em>Knight Lore</em> (1984) on the ZX Spectrum. Its rooms were full of blocks, tables and spikes that the player could stand on, push and climb, all drawn in monochrome so that colour clash, the Spectrum's limit of two colours in each 8 × 8 cell, could not spoil it. A wave of similar games followed. At the end of the decade the view moved from rooms to whole worlds: Bullfrog's <em>Populous</em> (1989) let the player raise and lower land on a tilted map, and its god-game descendants, city builders among them, kept the diamond for twenty years.</p>
+
 <h2>The 2:1 diamond</h2>
 <p>In 1982 arcade games began to show their playfields at a diagonal, as if seen from above and to one side. Each square of the map becomes a diamond twice as wide as it is tall, and objects are drawn with their tops and two sides visible. This is called the <em>isometric</em> view, after the technical drawing style it resembles. It is not true isometric projection, which uses 30-degree angles, but a 2:1 slope, because a line that steps two pixels across for each pixel down looks clean on a pixel grid with no jagged steps.</p>
 <p>The maths is two lines. A map tile at (<i>i</i>, <i>j</i>) with height <i>h</i> lands on the screen at</p>
 <pre><code>screen x = 16 · (i − j)
 screen y =  8 · (i + j) − 6 · h</code></pre>
 <p>That is all. There is no perspective, no division and no rotation matrix. Things far away are not smaller, which is wrong in principle but means every tile and building can be drawn once and reused anywhere. Rotating the view by a quarter turn only changes which map tile is read for each position; the drawing code never knows.</p>
+
+<h3>Why two to one</h3>
+<p>A line drawn on a grid of pixels is a staircase (<a href="lines.html">Chapter 11</a>). At most slopes the steps come in an uneven rhythm, two pixels, then three, then two, and the eye sees the unevenness as a ragged edge. At a slope of exactly one pixel down for two across, every step is the same, and the edge looks as clean as a line on paper. It also makes the tile edges fit together: a diamond 32 pixels wide and 16 tall can be cut once, by hand, and laid edge to edge without gaps or overlaps. The angle is 26.6 degrees, not the 30 of true isometric drawing, and nobody minds.</p>
+
+<figure>
+  <div class="box"><canvas id="slope"></canvas></div>
+  <div class="ctl">
+    <label>angle <input type="range" id="sa" min="150" max="400" value="300"></label>
+    <button type="button" id="s21">2:1</button>
+    <button type="button" id="s30">30°</button>
+  </div>
+  <figcaption><b>Figure 16.1.</b> Edges at different angles, drawn on pixels. Below each line are the lengths of its steps. At true isometric, 30 degrees, the steps mix twos with ones and the edge looks ragged; at 26.6 degrees, one down for two across, every step is 2, and the edge is clean.</figcaption>
+</figure>
 
 <h2>The painter's algorithm</h2>
 <p>Tall things in front must hide things behind. In this view, "behind" has a simple meaning: a smaller <i>i</i> + <i>j</i>. So draw the map one diagonal at a time, <i>i</i> + <i>j</i> = 0, 1, 2, and so on, from the back of the view to the front. Whatever is drawn later covers what came before, the way a painter puts the background on the canvas first. No depth buffer is needed and nothing is sorted, because the order of the loop is the sort.</p>
@@ -29,7 +46,7 @@ screen y =  8 · (i + j) − 6 · h</code></pre>
     <button type="button" id="ip">▶ watch the painter</button>
     <label><input type="checkbox" id="iid"> ID buffer</label>
   </div>
-  <figcaption><b>Figure 16.1.</b> A small block of the city painted in diagonal order, back to front. The highlighted tile is the one being painted. Each tower simply covers the tiles drawn before it. Tick <em>ID buffer</em> to see the second picture the painter writes at the same time: each pixel coloured by the number of the tile that drew it. Hover or tap the picture: the tile under the pointer is found by reading that number back.</figcaption>
+  <figcaption><b>Figure 16.2.</b> A small block of the city painted in diagonal order, back to front. The highlighted tile is the one being painted. Each tower simply covers the tiles drawn before it. Tick <em>ID buffer</em> to see the second picture the painter writes at the same time: each pixel coloured by the number of the tile that drew it. Hover or tap the picture: the tile under the pointer is found by reading that number back.</figcaption>
 </figure>
 
 <h3>Picking by reading a number</h3>
@@ -37,6 +54,9 @@ screen y =  8 · (i + j) − 6 · h</code></pre>
 
 <h3>Spans, not triangles</h3>
 <p>Kvarter draws its world with a software rasterizer, as in the rest of this book, but almost never needs a general triangle. A diamond is a stack of horizontal runs, two pixels wider on each row until the middle and then narrower. A wall below a diamond's edge is a row of vertical runs whose tops step down one pixel every two columns. Both are filled exactly with nothing but additions. Only roofs and trees need real triangles.</p>
+
+<h3>When things move between tiles</h3>
+<p>The painter's order is exact while everything stands on one tile. A thing that moves is often halfway between two, and a long thing can lie across several. Drawn with the tile it started on, it is covered by a neighbour that should be behind it, and for a moment it vanishes behind a wall it is in front of. Games full of movable blocks, like Knight Lore, had to sort their objects by position before every frame, comparing them two at a time, which was slow but correct for boxes that never interlock. Kvarter sidesteps the problem. Buildings sit on whole tiles, and each car is drawn with the road tile it is on and stays inside that tile from edge to edge, so it is never covered by something it stands in front of. Cases that no order can solve exist too: three long beams can each lie partly over the next, in a ring. Those need a depth buffer, or a cut into smaller pieces.</p>
 
 <h2>A city as rules</h2>
 <p>In 1989 <em>SimCity</em>, designed by Will Wright, made a game out of a simulation. You marked land as residential, commercial or industrial, built roads and power, and the city grew or failed according to rules you could only partly see. There was no goal and no ending. Kvarter does the same on a small scale, and every rule is one of a few simple, general algorithms.</p>
@@ -56,11 +76,15 @@ screen y =  8 · (i + j) − 6 · h</code></pre>
     <span>click to place a factory, shift-click a park</span>
     <button type="button" id="dc">clear</button>
   </div>
-  <figcaption><b>Figure 16.2.</b> Diffusion. Each step, every cell takes the average of itself and its four neighbours, loses a little, and parks (green) absorb more. Factories (dark squares) add pollution each step. Within moments a stable cloud forms around each one, shaped by the parks nearby.</figcaption>
+  <figcaption><b>Figure 16.3.</b> Diffusion. Each step, every cell takes the average of itself and its four neighbours, loses a little, and parks (green) absorb more. Factories (dark squares) add pollution each step. Within moments a stable cloud forms around each one, shaped by the parks nearby.</figcaption>
 </figure>
 
 <h3>Growth from many small choices</h3>
 <p>Land value rises with height, water and green, and falls with pollution. Demand for homes follows jobs, and demand for shops and industry follows residents. Each zone tile with power and a road weighs demand, value, pollution and its commute, and grows or declines by one level. None of these rules knows about the others, yet together they make neighbourhoods, traffic jams and slums. That this kind of behaviour, called <em>emergence</em>, could come out of a few hundred lines of code was one of the decade's real discoveries.</p>
+
+<h2>After</h2>
+<p><em>SimCity</em> itself looked straight down. Its sequel, <em>SimCity 2000</em> (1993), tilted the city into the 2:1 diamond, and through the 1990s the view carried the city builders, strategy games such as <em>Age of Empires</em> (1997) and role-playing games such as <em>Diablo</em> (1996). 3D hardware made it unnecessary, but not unwanted: the view is still chosen for its clarity, now often drawn with real 3D models and a camera with no perspective, which gives the same picture by another road.</p>
+<p>The simulation side has had an even longer life. Flood fill, breadth-first search and diffusion are still how city builders, colony games and strategy games think about power, traffic and pollution, because they are cheap, local and easy to show the player as an overlay.</p>
 
 <div class="play"><b>KVARTER</b><span>The panel replays the drawing order and lays power, pollution, value, traffic and commute over the map.</span><a class="go" href="../kvarter/">play ▸</a></div>
 </main>
@@ -162,6 +186,52 @@ screen y =  8 · (i + j) − 6 · h</code></pre>
     requestAnimationFrame(drawDiff);
   }
   requestAnimationFrame(drawDiff);
+})();
+</script>
+<script>
+(function () {
+  // Figure 16.1: edges on pixels at different angles
+  const cv = document.getElementById('slope'), W = 640, H = 260;
+  const ctx = figCanvas(cv, W, H);
+  const P = 8;
+  const sl = document.getElementById('sa');
+  document.getElementById('s21').onclick = () => { sl.value = 266; draw(); };
+  document.getElementById('s30').onclick = () => { sl.value = 300; draw(); };
+  function edge(x0, y0, ang, col, C, label) {
+    const m = Math.tan(ang * Math.PI / 180), COLS = Math.min(36, Math.floor(21 / m));
+    const ys = [];
+    for (let i = 0; i < COLS; i++) ys.push(Math.floor(i * m + 1e-9));
+    for (let i = 0; i < COLS; i++) { ctx.fillStyle = col; ctx.fillRect(x0 + i * P, y0 - ys[i] * P, P - 1, P - 1); }
+    // run lengths
+    const runs = []; let n = 1;
+    for (let i = 1; i < COLS; i++) { if (ys[i] === ys[i - 1]) n++; else { runs.push(n); n = 1; } }
+    ctx.fillStyle = C.ink; ctx.font = '12px ui-monospace, Menlo, monospace';
+    ctx.fillText(label, x0, y0 + 24);
+    ctx.fillStyle = C.soft; ctx.fillText('steps ' + runs.slice(0, 12).join(' '), x0, y0 + 40);
+    const even = runs.slice(0, 12).every(r => r === runs[0]) && runs.length > 2;
+    return even;
+  }
+  function draw() {
+    const C = figColors();
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+    const ang = +sl.value / 10;
+    ctx.strokeStyle = C.rule; ctx.lineWidth = 1;
+    const even = edge(16, 190, ang, C.b, C, `${ang.toFixed(1)}°  (${(1 / Math.tan(ang * Math.PI / 180)).toFixed(2)} across for 1 down)`);
+    // reference diamond at 2:1 on the right
+    const cx = 500, cy = 120, hw = 96, hh = 48;
+    ctx.fillStyle = C.faint;
+    for (let y = -hh; y < hh; y += 4) {
+      const w = (hh - Math.abs(y + 2)) * 2;
+      for (let x = -w; x < w; x += 4) ctx.fillRect(cx + x, cy + y, 3, 3);
+    }
+    ctx.fillStyle = C.soft; ctx.font = '12px ui-monospace, Menlo, monospace';
+    ctx.fillText('a 2:1 tile, 32 × 16', cx - 60, cy + hh + 28);
+    ctx.fillStyle = even ? C.a : '#e5484d';
+    ctx.fillText(even ? 'every step the same: a clean edge' : 'uneven steps: a ragged edge', 16, 24);
+  }
+  sl.oninput = draw;
+  window.addEventListener('themechange', draw);
+  draw();
 })();
 </script>
 </body>

@@ -68,6 +68,10 @@
 <h3>Pitch and roll as a shear</h3>
 <p>Column-by-column drawing assumes the screen's columns are vertical in the world. Tilting the nose up or down is easy: move the horizon row. Rolling the plane is not, so it is faked: each column's horizon is shifted up or down in proportion to its distance from the centre, which shears the picture instead of rotating it. Vertical lines stay vertical. That is why games drawn this way kept the nose near level and the bank modest.</p>
 
+<h2>After</h2>
+<p>Midpoint displacement and diamond-square leave faint creases along the lines where the squares were split, and the look became easy to spot. The answer was <em>noise</em>: a smooth random function that can be asked for its value at any point, without building the whole map first. Ken Perlin made one for the film <em>Tron</em> (1982) and published it in 1985; it later won him an Academy Award for technical achievement. Added up at several scales, noise gives the same fractal roughness without the creases, and since any point can be computed on its own, a world can be generated as far as anyone walks. <em>Minecraft</em> (2009) and <em>No Man's Sky</em> (2016) are built that way.</p>
+<p>The column-by-column drawing had its own second life. NovaLogic's <em>Comanche: Maximum Overkill</em> (1992) flew a helicopter over hills drawn exactly as Fjällpost draws them, a height and a colour map marched through column by column, near to far, and it looked better than any polygon game of its year. The method lasted until 3D graphics cards made millions of triangles cheap.</p>
+
 <div class="play"><b>FJÄLLPOST</b><span>The panel steps through the generator one stage at a time, and draws a frame slowly from near to far.</span><a class="go" href="../fjallpost/">play ▸</a></div>
 </main>
 <script src="book.js"></script>
