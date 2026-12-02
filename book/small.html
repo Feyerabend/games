@@ -57,6 +57,9 @@ x ^= x &lt;&lt; 5;      /* x is the next random number */</code></pre>
 <h2>No library between you and the pixels</h2>
 <p>The 1980s programmer had no graphics library. The screen was memory, and drawing was writing bytes. The games in this book reproduce that on purpose. They are written in C without even the standard library (<code>-ffreestanding -nostdlib</code>): no <code>printf</code>, no <code>malloc</code>, no <code>sin</code> unless the game writes its own. Each game draws into a block of memory, an array of pixels, and the web page does nothing but copy that block to the screen once a frame. The panels beside each game show the cost of each frame in tiles, rows, pixels or samples, because when you draw every pixel yourself, you can count them.</p>
 
+<div class="aside"><h4>Further</h4>
+<p>What can lie below the instruction set, the microcode that interprets it, is the subject of <em>Microcode: From Wilkes's matrix to virtual machines and gates</em>. How the cost of the hardware shapes programming languages above it is the subject of <em>The Language Stack</em>. Both are listed in <a href="sources.html">Sources</a>.</p></div>
+
 <div class="aside"><h4>Try it</h4>
 <p>Press <kbd>.</kbd> in <a href="../taklopp/">Taklopp</a> to step one tick at a time and watch the sub-pixel position in the panel change by the same amount each tick. Its <a href="../taklopp/">proof replay</a> (<kbd>Shift-D</kbd>) is a list of keys found by a search, replayed through exactly the same physics.</p></div>
 </main>
