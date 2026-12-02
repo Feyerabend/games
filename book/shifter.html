@@ -114,8 +114,8 @@
       ctx.globalAlpha = 1; ctx.fillStyle = C.soft; ctx.fillText(lab, x, y - 4);
     };
     const [b0, b1] = rows[sel];
-    box(SX, 42, bits(b0, 8), C.ink, 'figure byte 1');
-    box(SX + 9 * BW, 42, bits(b1, 8), C.ink, 'figure byte 2');
+    box(SX, 42, bits(b0, 8), C.ink, 'byte 1');
+    box(SX + 9 * BW, 42, bits(b1, 8), C.ink, 'byte 2');
     // three output bytes, each a window of the register
     const pairs = [[0, b0], [b0, b1], [b1, 0]];
     pairs.forEach(([hi, lo], k) => {
@@ -124,7 +124,7 @@
       const win = (reg >> s) & 255;
       ctx.strokeStyle = C.a; ctx.lineWidth = 2;
       ctx.strokeRect(SX + (8 - s) * BW - 1.5, y - 1.5, 8 * BW, BW + 1); ctx.lineWidth = 1;
-      box(SX + 18 * BW, y, bits(win, 8), C.a, `out: screen byte ${bx + k}`);
+      box(SX + 17 * BW, y, bits(win, 8), C.a, `screen byte ${bx + k}`);
     });
     // what it costs
     const cs = costs(s), names = ['shifter', 'software', 'eight copies'], rom = [32, 32, 8 * 16 * 3];
