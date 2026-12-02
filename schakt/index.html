@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Schakt</title>
+<style>
+:root {
+  --bg: #0a0b0d;
+  --fg: #e8ecf1;
+  --dim: #8c94a0;
+  --panel: #121418;
+  --rule: #262a31;
+  --accent: #ffd35c;
+  --warn: #ff6050;
+}
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
+  font: 13px/1.45 ui-monospace, "SF Mono", Menlo, Consolas, monospace; overflow: hidden; }
+#app { display: grid; grid-template-columns: 1fr 400px; grid-template-rows: auto 1fr auto; height: 100%; }
+#app.nopanel { grid-template-columns: 1fr 0; }
+#top { grid-column: 1 / 3; display: flex; gap: 14px; align-items: center; padding: 7px 12px;
+  border-bottom: 1px solid var(--rule); background: var(--panel); flex-wrap: wrap; }
+#top .name { letter-spacing: .18em; }
+#view { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; background: #000; touch-action: none; }
+#stage { position: relative; }
+canvas#c { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+#glass { position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0, rgba(0,0,0,0) 2px, rgba(0,0,0,.22) 3px),
+              radial-gradient(ellipse at center, rgba(255,255,255,.03) 0, rgba(0,0,0,.35) 100%); }
+#app.diag #glass { display: none; }
+.hud { position: absolute; pointer-events: none; text-shadow: 0 1px 2px #000, 0 0 6px #000; white-space: pre; }
+#mid { left: 0; right: 0; top: 42%; text-align: center; font-size: 1.7em; font-weight: 700; letter-spacing: .3em; }
+#sub { left: 0; right: 0; top: 54%; text-align: center; color: var(--dim); white-space: normal; padding: 0 20px; }
+#note { left: .8em; bottom: .6em; color: var(--accent); }
+#err { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; padding: 24px; color: #ff8a5c; }
+#bottom { grid-column: 1 / 3; padding: 5px 12px; border-top: 1px solid var(--rule); background: var(--panel); color: var(--dim); }
+#panel { border-left: 1px solid var(--rule); background: var(--panel); overflow-y: auto; padding: 12px 14px 24px; }
+#app.nopanel #panel { display: none; }
+h1 { font-size: 15px; margin: 0 0 2px; letter-spacing: .08em; }
+h2 { font-size: 11px; margin: 16px 0 6px; color: var(--dim); letter-spacing: .12em; text-transform: uppercase; font-weight: 600; }
+.sub { color: var(--dim); margin: 0 0 6px; }
+label.t { display: flex; gap: 8px; align-items: baseline; padding: 2px 0; cursor: pointer; }
+input[type=radio], input[type=checkbox] { accent-color: var(--accent); }
+kbd { color: var(--accent); font: inherit; }
+table { border-collapse: collapse; width: 100%; }
+td { padding: 1px 0; }
+td.n { text-align: right; color: var(--accent); font-variant-numeric: tabular-nums; }
+td.n.bad { color: var(--warn); }
+button { background: #1c1f25; color: var(--fg); border: 1px solid var(--rule); font: inherit; padding: 3px 8px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.on { border-color: var(--accent); color: var(--accent); }
+.row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+canvas.scope { display: block; width: 100%; background: #050607; border: 1px solid var(--rule); }
+#ram { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; margin-top: 4px; }
+#ram span { text-align: center; border: 1px solid var(--rule); color: var(--dim); padding: 1px 0; font-size: 12px; }
+#ram span.hot { color: var(--accent); border-color: #5a4a1a; }
+#ram span.sel { border-color: var(--fg); color: var(--fg); }
+#ram span.free { color: #333; border-style: dashed; }
+.key { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; color: var(--dim); }
+.key i { display: inline-block; width: 9px; height: 9px; margin-right: 4px; vertical-align: -1px; }
+details { border-top: 1px solid var(--rule); padding: 6px 0; }
+summary { cursor: pointer; }
+details p { color: #b4bac4; margin: 6px 0 2px; }
+@media (max-width: 900px) {
+  #app, #app.nopanel { grid-template-columns: 1fr; }
+  #panel { display: none; }
+  #top, #bottom { grid-column: 1; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top">
+    <span class="name">SCHAKT</span>
+    <button id="go"><kbd>Space</kbd> descend</button>
+    <button id="pause"><kbd>P</kbd> pause</button>
+    <button id="step"><kbd>.</kbd> one frame</button>
+    <label class="t"><input type="checkbox" id="sound" checked><span><kbd>M</kbd> sound</span></label>
+  </div>
+  <div id="view">
+    <div id="stage">
+      <canvas id="c"></canvas>
+      <div id="glass"></div>
+      <div class="hud" id="mid"></div>
+      <div class="hud" id="sub"></div>
+      <div class="hud" id="note"></div>
+    </div>
+    <div id="err"></div>
+  </div>
+  <aside id="panel">
+    <h1>Under the hood</h1>
+    <p class="sub">An invented machine with the limits of 1977: 128 bytes of RAM, no picture memory, 76 processor cycles a line. The program must write the chip's registers while the beam is drawing, at the right cycle. Every write lands on the colour clock it would land on. <kbd>?</kbd> hides this panel.</p>
+
+    <h2>View</h2>
+    <label class="t"><input type="radio" name="vw" value="0" checked><span><kbd>0</kbd> the screen</span></label>
+    <label class="t"><input type="radio" name="vw" value="1"><span><kbd>5</kbd> the race: when the program wrote what</span></label>
+    <label class="t"><input type="radio" name="vw" value="2"><span><kbd>6</kbd> the whole signal: what made each pixel</span></label>
+    <label class="t"><input type="radio" name="vw" value="3"><span><kbd>7</kbd> slowed down, line by line</span></label>
+    <div class="row" style="margin-top:6px" id="speeds">
+      <span class="sub" style="margin:0">lines a second</span>
+      <button data-l="2">2</button><button data-l="20">20</button><button data-l="200">200</button><button data-l="2000">2000</button>
+    </div>
+    <div class="key" id="legend"></div>
+
+    <h2>Experiments</h2>
+    <label class="t"><input type="checkbox" id="x-sym"><span>skip the mid-line writes (the right half mirrors the left)</span></label>
+    <div class="row" style="padding:2px 0"><span>fetch before the right half:</span>
+      <label class="t"><input type="radio" name="late" value="0" checked>0</label>
+      <label class="t"><input type="radio" name="late" value="1">1</label>
+      <label class="t"><input type="radio" name="late" value="2">2 (too late)</label>
+    </div>
+    <label class="t"><input type="checkbox" id="x-over"><span>two more instructions a line (78 cycles)</span></label>
+    <label class="t"><input type="checkbox" id="x-repos"><span>don't move the object sprite between zones</span></label>
+
+    <h2>One line, clock by clock</h2>
+    <canvas class="scope" id="scope" width="560" height="230"></canvas>
+    <p class="sub" id="scopeline"></p>
+
+    <h2>Cycles used, every line of the frame</h2>
+    <canvas class="scope" id="budget" width="560" height="120"></canvas>
+    <p class="sub" id="budgetline"></p>
+
+    <h2>This frame</h2>
+    <table>
+      <tr><td>lines in the frame</td><td class="n" id="t-lines"></td></tr>
+      <tr><td>most cycles on a cave line (of 76)</td><td class="n" id="t-max"></td></tr>
+      <tr><td>rows fetched late, since start</td><td class="n" id="t-miss"></td></tr>
+      <tr><td>shaft line at the top, speed</td><td class="n" id="t-scroll"></td></tr>
+      <tr><td>miner x, sprite 0 at</td><td class="n" id="t-p0"></td></tr>
+      <tr><td>sprite 1 after the last zone</td><td class="n" id="t-p1"></td></tr>
+    </table>
+
+    <h2>All the RAM there is</h2>
+    <p class="sub" id="ramline">Point at a byte.</p>
+    <div id="ram"></div>
+
+    <h2>How it works</h2>
+    <details open><summary>No picture, only registers</summary>
+      <p>The chip has no memory for a picture. It holds a few registers: 20 bits of playfield for the walls, an 8-bit pattern for each of two sprites, their colours and positions. As the beam sweeps, it turns whatever the registers hold at that instant into colour. To draw a line the program writes them before the line starts; to draw the next line it writes them again. There are 192 visible lines, 60 times a second.</p>
+    </details>
+    <details><summary>Racing the beam</summary>
+      <p>The 20 playfield bits cover only half the screen. The right half reads the same 20 bits again, or mirrored. A shaft with two different walls needs both halves different, so the program writes the left half's values in horizontal blanking, waits until the beam has drawn the left half, and writes the right half's values before the beam reaches them. Each register has its own window of a few cycles. View 5 draws every write on the clock where it landed, and the windows as faint bands.</p>
+      <p>Tick "skip the mid-line writes" and the program saves 18 cycles a line, and you get what came for free: a mirrored shaft.</p>
+    </details>
+    <details><summary>76 cycles and not one more</summary>
+      <p>A cave line costs 74 cycles: two sprite patterns read through pointers, six playfield writes, two bytes of the next row fetched from the cartridge, a count and a branch, and the wait for the next line. "Two more instructions" makes it 78. The line runs into the next one, the wait lasts a whole extra line, and the frame grows to some 430 lines. A television would lose its hold on the picture.</p>
+      <p>Move the fetches before the right-half writes and they come late: with one, the writes still land inside their windows; with two, they land after the beam has passed, and the right wall shows the left wall's bits.</p>
+    </details>
+    <details><summary>Two copies of the kernel</summary>
+      <p>The walls change every four lines, and there is no time to fetch six bytes on one line. So the kernel draws from one buffer of six RAM bytes while it fills the other, two bytes a line, and at each new row it jumps to a second copy of itself that has the buffers the other way round. A pointer to the buffer would cost two cycles more on every read; the second copy costs only ROM.</p>
+    </details>
+    <details><summary>One sprite, four objects</summary>
+      <p>There are two sprites, one for the miner and one for everything else. The shaft is cut into four zones of 44 lines. At the top of each zone the program spends a line moving sprite 1: it waits in a loop of 5 cycles a turn, 15 pixels, then strobes the position register, and the next line a fine move of −8 to +7 pixels finishes the job. Those two lines have no time to draw walls, so the shaft has cracks, and the fine move blanks the first eight pixels: the comb. Untick the repositioning and all four objects stand in one column.</p>
+    </details>
+    <details><summary>What is not counted</summary>
+      <p>The rules of the game (steering, falling, collisions, the score) run in the 70 lines of vertical blanking and overscan, where a program has thousands of cycles to spare. They are written in plain C, and the bar chart shows those lines as idle. Only the visible lines and the positioning lines are charged cycle by cycle.</p>
+    </details>
+  </aside>
+  <div id="bottom">← → or A / D steer the miner, ↓ or S falls faster. Pick up the gems, keep off the rock and the bats. Space starts.</div>
+</div>
+
+<!-- The module as base64 (built by make), so the page runs from file:// too. -->
+<script src="schakt.wasm.js"></script>
+<script>
+(async function () {
+  const $ = id => document.getElementById(id);
+  const canvas = $('c'), ctx = canvas.getContext('2d'), view = $('view');
+
+  let w;
+  try {
+    let inst;
+    if (window.SCHAKT_WASM) {
+      const bytes = Uint8Array.from(atob(window.SCHAKT_WASM), c => c.charCodeAt(0));
+      inst = await WebAssembly.instantiate(bytes, {});
+    } else {
+      inst = await WebAssembly.instantiate(await (await fetch('schakt.wasm')).arrayBuffer(), {});
+    }
+    w = inst.instance.exports;
+    window.schakt = w;
+  } catch (e) {
+    $('err').style.display = 'flex';
+    $('err').textContent = 'Could not load the game module. Run "make" in this folder to build schakt.wasm and schakt.wasm.js.';
+    return;
+  }
+
+  const S = i => w.stat(i);
+  const CLK = 228, HB = 68, LINES = 262, TOPV = 40, VIS = 192, TOPC = 56, ZONE = 44, PLAYER_S = 30;
+  const MAXW = S(16);
+  const REG = ['VSYNC', 'VBLANK', 'WSYNC', 'COLBK', 'COLPF', 'COLP0', 'COLP1', 'CTRLPF', 'PF0', 'PF1', 'PF2',
+    'GRP0', 'GRP1', 'RESP0', 'RESP1', 'HMP0', 'HMP1', 'HMOVE', 'CXCLR'];
+  const REGCOL = ['#888', '#888', '#666', '#7f7', '#7f7', '#7f7', '#7f7', '#7f7', '#ff6b5c', '#ffa94d', '#ffe14d',
+    '#6cf', '#b388ff', '#fff', '#fff', '#f8f', '#f8f', '#f0f', '#888'];
+  const KINDS = ['sync', 'rules (not counted)', 'positioning', 'score', 'seam: move sprite', 'seam: fine move', 'cave', 'overscan: rules'];
+  const KINDCOL = ['#3a1838', '#14243a', '#3a3214', '#1e3a1e', '#3a1e14', '#3a1e14', '#202a36', '#14243a'];
+  const WHOCOL = ['#1a1c20', '#c8a060', '#ffd35c', '#5cdcff', null, '#ff3cff'];
+  const hex = c => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+  const hex3 = c => c.length === 4 ? hex('#' + c[1] + c[1] + c[2] + c[2] + c[3] + c[3]) : hex(c);
+
+  w.init((Date.now() / 1000) | 0);
+  const pal = new Uint32Array(w.memory.buffer, w.pal(), 128).slice();
+  const mem = () => w.memory.buffer;
+  const scr = () => new Uint8Array(mem(), w.scr(), CLK * LINES);
+  const who = () => new Uint8Array(mem(), w.who(), CLK * LINES);
+  const cyc = () => new Uint8Array(mem(), w.cycles(), LINES);
+  const ovr = () => new Uint8Array(mem(), w.over(), LINES);
+  const nw = () => new Uint8Array(mem(), w.nw(), LINES);
+  const wr = () => new Uint8Array(mem(), w.writes(), LINES * MAXW * 2);
+  const kind = () => new Uint8Array(mem(), w.kind(), LINES);
+
+  // ---- layout: the machine's pixels are wider than tall ----
+  const PXA = 1.6;
+  let vmode = 0, cw = 160, ch = VIS, ox = HB, oy = TOPV;
+  function setCanvas() {
+    if (vmode === 1 || vmode === 2) { cw = CLK; ch = LINES; ox = 0; oy = 0; }
+    else { cw = 160; ch = VIS; ox = HB; oy = TOPV; }
+    canvas.width = cw; canvas.height = ch;
+    $('app').classList.toggle('diag', vmode === 1 || vmode === 2);
+    layout();
+  }
+  function layout() {
+    const s = Math.min(view.clientWidth / (cw * PXA), view.clientHeight / ch) * 0.96;
+    canvas.style.width = cw * PXA * s + 'px';
+    canvas.style.height = ch * s + 'px';
+    $('stage').style.fontSize = Math.max(10, Math.min(18, s * 6)) + 'px';
+  }
+  new ResizeObserver(layout).observe(view);
+
+  // ---- state ----
+  let paused = false, cursor = 0, linesPerSec = 20, selLine = TOPC + PLAYER_S + 4, hoverLine = -1;
+  let prevScr = new Uint8Array(CLK * LINES);
+  const blur = e => e && e.currentTarget && e.currentTarget.blur();
+  function setPause(p) { paused = p; $('pause').classList.toggle('on', p); }
+  $('pause').onclick = e => { setPause(!paused); blur(e); };
+  $('go').onclick = e => { audioOn(); w.start(); setPause(false); blur(e); };
+  $('step').onclick = e => { setPause(true); runFrame(); blur(e); };
+
+  function setView(v) {
+    vmode = v;
+    document.querySelector(`input[name=vw][value="${v}"]`).checked = true;
+    cursor = 0;
+    setCanvas();
+  }
+  document.querySelectorAll('input[name=vw]').forEach(r => r.onchange = () => { setView(+r.value); r.blur(); });
+  function setSpeed(l) {
+    linesPerSec = l;
+    document.querySelectorAll('#speeds button').forEach(b => b.classList.toggle('on', +b.dataset.l === l));
+  }
+  document.querySelectorAll('#speeds button').forEach(b => b.onclick = e => { setSpeed(+b.dataset.l); if (vmode !== 3) setView(3); blur(e); });
+  setSpeed(20);
+
+  // ---- experiments ----
+  function flags() {
+    w.set_flags(($('x-sym').checked ? 1 : 0) | ($('x-repos').checked ? 2 : 0) | ($('x-over').checked ? 4 : 0));
+    w.set_late(+document.querySelector('input[name=late]:checked').value);
+  }
+  ['x-sym', 'x-over', 'x-repos'].forEach(id => $(id).onchange = e => { flags(); e.target.blur(); });
+  document.querySelectorAll('input[name=late]').forEach(r => r.onchange = () => { flags(); r.blur(); });
+
+  // ---- keys ----
+  const KEYS = { ArrowLeft: 1, KeyA: 1, ArrowRight: 2, KeyD: 2, ArrowDown: 4, KeyS: 4, Space: 8 };
+  const held = new Set();
+  let touchBits = 0;
+  function sendInput() {
+    let b = touchBits;
+    for (const k of held) b |= KEYS[k] || 0;
+    w.input(b);
+  }
+  addEventListener('keydown', e => {
+    audioOn();
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.code in KEYS) {
+      held.add(e.code); sendInput();
+      // a quick tap can come and go between two frames: start at once
+      if (e.code === 'Space' && !e.repeat) { if (S(0) === 0 || S(0) === 3) w.start(); if (paused) setPause(false); }
+      e.preventDefault(); return;
+    }
+    if (e.repeat && e.key !== '.') return;
+    switch (e.key) {
+      case 'p': case 'P': case 'Escape': setPause(!paused); break;
+      case '.': setPause(true); runFrame(); break;
+      case 'm': case 'M': $('sound').checked = !$('sound').checked; break;
+      case '0': setView(0); break;
+      case '5': setView(1); break;
+      case '6': setView(2); break;
+      case '7': setView(3); break;
+      case '?': case '/': $('app').classList.toggle('nopanel'); break;
+      default: return;
+    }
+    e.preventDefault();
+  });
+  addEventListener('keyup', e => { if (held.delete(e.code)) sendInput(); });
+  addEventListener('blur', () => { held.clear(); touchBits = 0; sendInput(); });
+
+  // fingers: left third steers left, right third right, the middle falls faster
+  function lineAt(ev) {
+    const r = canvas.getBoundingClientRect();
+    return Math.floor((ev.clientY - r.top) / r.height * ch) + oy;
+  }
+  view.addEventListener('pointerdown', ev => {
+    audioOn();
+    if (S(0) === 0 || S(0) === 3) { w.start(); return; }
+    if (ev.pointerType === 'mouse') { selLine = lineAt(ev); return; }
+    const r = view.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width;
+    touchBits = x < 1 / 3 ? 1 : x > 2 / 3 ? 2 : 4;
+    sendInput();
+  });
+  addEventListener('pointerup', () => { touchBits = 0; sendInput(); });
+  canvas.addEventListener('pointermove', ev => { hoverLine = lineAt(ev); });
+  canvas.addEventListener('pointerleave', () => { hoverLine = -1; });
+
+  // ---- sound: square waves at the pitches a divided clock gives ----
+  let au = null;
+  function audioOn() {
+    if (au) { if (au.ctx.state === 'suspended') au.ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const c = new AC();
+    const master = c.createGain(); master.gain.value = 0.12; master.connect(c.destination);
+    const n = c.createBuffer(1, c.sampleRate / 2, c.sampleRate), d = n.getChannelData(0);
+    let r = 1;
+    for (let i = 0; i < d.length; i++) { r = (r * 1103515245 + 12345) & 0x7fffffff; d[i] = (r >> 16 & 1) ? 0.6 : -0.6; }
+    au = { ctx: c, master, noise: n };
+  }
+  const div = k => 31440 / k;   // the line rate's double, divided by a 5-bit number
+  function tone(f, dur, at = 0) {
+    const c = au.ctx, t = c.currentTime + at;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = 'square'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.5, t); g.gain.setValueAtTime(0, t + dur);
+    o.connect(g); g.connect(au.master); o.start(t); o.stop(t + dur + 0.01);
+  }
+  function noise(dur) {
+    const c = au.ctx, s = c.createBufferSource(), g = c.createGain();
+    s.buffer = au.noise; s.playbackRate.value = 0.25;
+    g.gain.setValueAtTime(0.6, c.currentTime); g.gain.linearRampToValueAtTime(0, c.currentTime + dur);
+    s.connect(g); g.connect(au.master); s.start(); s.stop(c.currentTime + dur);
+  }
+  function sound(s) {
+    if (!au || !$('sound').checked || !s) return;
+    if (s & 1) { tone(div(24), 0.04); tone(div(16), 0.06, 0.045); }
+    if (s & 2) noise(0.6);
+    if (s & 4) { tone(div(20), 0.18, 0.7); tone(div(26), 0.18, 0.9); tone(div(31), 0.4, 1.1); }
+    if (s & 8) { tone(div(31), 0.07); tone(div(24), 0.07, 0.08); tone(div(16), 0.12, 0.16); }
+  }
+
+  function runFrame() {
+    prevScr.set(scr());
+    sound(w.frame());
+  }
+
+  // ---- drawing the main canvas ----
+  const img = ctx.createImageData(CLK, LINES), px = new Uint32Array(img.data.buffer);
+  const pk = (r, g, b) => 0xff000000 | (b << 16) | (g << 8) | r;
+  const KINDPX = KINDCOL.map(c => pk(...hex(c)));
+  const WHOPX = WHOCOL.map(c => c ? pk(...hex(c)) : 0);
+  const REGPX = REGCOL.map(c => pk(...hex3(c)));
+  function dimPx(v, f) {
+    const r = v & 255, g = v >> 8 & 255, b = v >> 16 & 255;
+    return pk(r * f | 0, g * f | 0, b * f | 0);
+  }
+  function drawDiag() {
+    const s = scr(), wh = who();
+    const k = kind(), c = cyc(), o = ovr(), n = nw(), ws = wr();
+    for (let l = 0; l < LINES; l++) {
+      for (let x = 0; x < CLK; x++) {
+        const i = l * CLK + x, wv = wh[i];
+        let v;
+        if (vmode === 2) v = wv === 4 ? KINDPX[k[l]] : WHOPX[wv];
+        else {
+          v = wv === 4 ? dimPx(KINDPX[k[l]], 0.8) : dimPx(pal[s[i]], 0.4);
+          if (x < c[l] * 3 && k[l] !== 1 && k[l] !== 7) v = (v & 0xff00ffff) | (Math.min(255, ((v >> 16) & 255) + 50) << 16);
+          if (o[l] && x > CLK - 8) v = pk(255, 60, 50);
+        }
+        px[i] = v;
+      }
+      if (vmode === 1) {
+        // the windows for the right half's writes, on the cave lines
+        if (k[l] === 6) for (const [a, b] of [[HB + 16, HB + 80], [HB + 48, HB + 96], [HB + 80, HB + 128]])
+          for (const x of [a, b]) px[l * CLK + x] = pk(90, 90, 110);
+        for (let j = 0; j < n[l]; j++) {
+          const clk = ws[(l * MAXW + j) * 2], reg = ws[(l * MAXW + j) * 2 + 1];
+          if (clk < CLK) { px[l * CLK + clk] = REGPX[reg]; if (clk + 1 < CLK) px[l * CLK + clk + 1] = REGPX[reg]; }
+        }
+      }
+    }
+    if (selLine >= 0) for (let x = 0; x < 3; x++) px[selLine * CLK + x] = pk(255, 255, 255);
+    ctx.putImageData(img, 0, 0);
+  }
+  // the screen views are 160 wide: draw them through an image of their own
+  const img160 = ctx.createImageData(160, VIS), px160 = new Uint32Array(img160.data.buffer);
+  function drawMain() {
+    if (vmode === 0 || vmode === 3) {
+      const s = scr();
+      for (let y = 0; y < VIS; y++) {
+        const l = y + TOPV, old = vmode === 3 && l > cursor;
+        for (let x = 0; x < 160; x++) {
+          const i = l * CLK + HB + x;
+          px160[y * 160 + x] = l === cursor && vmode === 3 ? (x & 1 ? pk(255, 255, 255) : pal[s[i]])
+            : old ? dimPx(pal[prevScr[i]], 0.45) : pal[s[i]];
+        }
+      }
+      ctx.putImageData(img160, 0, 0);
+    } else drawDiag();
+  }
+
+  // ---- legend ----
+  function legend() {
+    let h = '';
+    if (vmode === 1) h = [['PF0', 8], ['PF1', 9], ['PF2', 10], ['GRP0', 11], ['GRP1', 12], ['RESP', 13], ['HMOVE/HMP', 17], ['colours', 5]]
+      .map(([t, r]) => `<span><i style="background:${REGCOL[r]}"></i>${t}</span>`).join('') + '<span><i style="background:#3c3c78"></i>processor busy</span>';
+    else if (vmode === 2) h = [['background', 0], ['rock', 1], ['miner', 2], ['object', 3], ['comb', 5]]
+      .map(([t, i]) => `<span><i style="background:${WHOCOL[i]}"></i>${t}</span>`).join('') +
+      [1, 2, 3, 4, 6].map(k => `<span><i style="background:${KINDCOL[k]}"></i>${KINDS[k]}</span>`).join('');
+    $('legend').innerHTML = h;
+  }
+
+  // ---- one line, clock by clock ----
+  const scope = $('scope'), sc = scope.getContext('2d');
+  function drawScope(l) {
+    const SW = scope.width, SH = scope.height, L = 40, R = SW - 8;
+    const X = clk => L + clk / CLK * (R - L);
+    sc.fillStyle = '#050607'; sc.fillRect(0, 0, SW, SH);
+    sc.font = '12px ui-monospace, Menlo, monospace';
+    // blanking, and the visible part
+    sc.fillStyle = '#15171c'; sc.fillRect(X(0), 18, X(HB) - X(0), SH - 36);
+    sc.fillStyle = '#8c94a0';
+    sc.fillText('blank', X(4), 14); sc.fillText('left half', X(HB + 22), 14); sc.fillText('right half', X(HB + 102), 14);
+    sc.strokeStyle = '#333'; sc.beginPath(); sc.moveTo(X(HB + 80), 18); sc.lineTo(X(HB + 80), SH - 18); sc.stroke();
+    // the pixels of the line
+    const s = scr(), wh = who(), k = kind();
+    for (let x = 0; x < CLK; x++) {
+      const v = wh[l * CLK + x] === 4 ? KINDPX[k[l]] : pal[s[l * CLK + x]];
+      sc.fillStyle = `rgb(${v & 255},${v >> 8 & 255},${v >> 16 & 255})`;
+      sc.fillRect(X(x), 22, X(x + 1) - X(x) + 0.5, 14);
+    }
+    // the processor's time: one tick a cycle
+    const c = cyc()[l], o = ovr()[l];
+    sc.fillStyle = o ? '#ff6050' : '#3c3c78';
+    sc.fillRect(X(0), 40, X(Math.min(CLK, c * 3)) - X(0), 8);
+    sc.fillStyle = '#8c94a0';
+    for (let q = 0; q <= 76; q += 4) { sc.fillRect(X(q * 3), 48, 1, q % 20 === 0 ? 5 : 2); }
+    sc.fillText(`cycles 0–76: used ${c}${o ? ' — ran over' : ''}`, X(0), 64);
+    // windows, on cave lines
+    if (k[l] === 6) {
+      [['PF0', 16, 80, 8], ['PF1', 48, 96, 9], ['PF2', 80, 128, 10]].forEach(([t, a, b, r], i) => {
+        const y = 78 + i * 16;
+        sc.fillStyle = REGCOL[r] + '33'; sc.fillRect(X(HB + a), y, X(HB + b) - X(HB + a), 12);
+        sc.fillStyle = '#8c94a0'; sc.fillText(t, 4, y + 10);
+      });
+    }
+    // the writes
+    const n = nw()[l], ws = wr();
+    const rows = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 3, 13: 4, 14: 4, 15: 4, 16: 4, 17: 4 };
+    for (let j = 0; j < n; j++) {
+      const clk = ws[(l * MAXW + j) * 2], reg = ws[(l * MAXW + j) * 2 + 1];
+      const row = rows[reg] !== undefined ? rows[reg] : 5;
+      const y = 78 + row * 16;
+      sc.fillStyle = REGCOL[reg];
+      sc.fillRect(X(clk) - 1, y, 3, 12);
+      if (row >= 3) sc.fillText(REG[reg], Math.min(X(clk) + 4, SW - 60), y + 10);
+    }
+    sc.fillStyle = '#8c94a0'; sc.fillText('GRP', 4, 78 + 3 * 16 + 10); sc.fillText('pos', 4, 78 + 4 * 16 + 10); sc.fillText('other', 4, 78 + 5 * 16 + 10);
+    const lt = k[l] === 6 ? ` (cave line ${l - TOPC}, zone ${((l - TOPC) / ZONE) | 0})` : '';
+    $('scopeline').textContent = `Line ${l}: ${KINDS[k[l]]}${lt}. ${n} writes. ` + (k[l] === 6 ? 'Shaded: when each right-half write must land.' : '') + ' Click the picture to choose a line.';
+  }
+
+  // ---- the budget: cycles on every line ----
+  const bud = $('budget'), bc = bud.getContext('2d');
+  function drawBudget() {
+    const BW = bud.width, BH = bud.height, top = 8, bot = BH - 14, c = cyc(), o = ovr(), k = kind();
+    bc.fillStyle = '#050607'; bc.fillRect(0, 0, BW, BH);
+    const Y = v => bot - v / 90 * (bot - top);
+    for (let l = 0; l < LINES; l++) {
+      const x = l / LINES * BW, wd = Math.max(1, BW / LINES);
+      const idle = k[l] === 0 || k[l] === 1 || k[l] === 7;
+      bc.fillStyle = o[l] ? '#ff6050' : idle ? '#2a2e36' : ['#555', '#555', '#d8b24a', '#6fbf6f', '#ff9b5c', '#ff9b5c', '#7aa7ff', '#555'][k[l]];
+      const v = idle ? 3 : c[l];
+      bc.fillRect(x, Y(v), wd, bot - Y(v));
+    }
+    bc.strokeStyle = '#ff6050'; bc.setLineDash([4, 3]); bc.beginPath(); bc.moveTo(0, Y(76)); bc.lineTo(BW, Y(76)); bc.stroke(); bc.setLineDash([]);
+    bc.fillStyle = '#8c94a0'; bc.font = '11px ui-monospace, Menlo, monospace';
+    bc.fillText('76', 2, Y(76) - 2);
+    [[0, 'sync'], [TOPV, 'score'], [TOPC, 'cave'], [232, 'overscan']].forEach(([l, t]) => bc.fillText(t, l / LINES * BW + 2, BH - 3));
+    $('budgetline').textContent = `Line by line, the cycles the program used before it waited for the next line. Blue: cave lines; orange: seams; yellow: positioning; green: score. The dashed line is the end of the line. The blanking lines run the rules in C and are not counted.`;
+  }
+
+  // ---- RAM ----
+  const RAMN = w.ram_size(), ramEl = $('ram');
+  const cstr = p => { const b = new Uint8Array(mem(), p, 40); let s = ''; for (let i = 0; b[i]; i++) s += String.fromCharCode(b[i]); return s; };
+  const fieldNames = [], cells = [];
+  for (let i = 0; i < 128; i++) {
+    const sp = document.createElement('span');
+    if (i < RAMN) {
+      const f = cstr(w.ram_field(i)), ix = w.ram_index(i);
+      fieldNames.push(f + (f === 'buf' ? `[${ix / 6 | 0}][${ix % 6}]` : f === 'scroll' || f === 'fetch' ? (ix ? ' hi' : ' lo') : ix || /zone|score|taken|ptr|tmp/.test(f) ? `[${ix}]` : ''));
+      sp.onmouseenter = () => { $('ramline').textContent = `byte ${i}: ${fieldNames[i]} = ${cells[i].textContent}`; };
+    } else { sp.className = 'free'; sp.textContent = '··'; }
+    ramEl.appendChild(sp);
+    cells.push(sp);
+  }
+  let ramPrev = new Uint8Array(RAMN);
+  function drawRam() {
+    const r = new Uint8Array(mem(), w.ram(), RAMN);
+    for (let i = 0; i < RAMN; i++) {
+      cells[i].textContent = r[i].toString(16).padStart(2, '0');
+      cells[i].classList.toggle('hot', r[i] !== ramPrev[i]);
+    }
+    ramPrev = r.slice();
+  }
+
+  // ---- the panel table ----
+  function table() {
+    const lines = S(5), max = S(6);
+    $('t-lines').textContent = lines; $('t-lines').classList.toggle('bad', lines !== LINES);
+    $('t-max').textContent = max; $('t-max').classList.toggle('bad', max > 76);
+    $('t-miss').textContent = S(7);
+    $('t-scroll').textContent = `${S(4)}, ${(S(11) / 16).toFixed(2)} lines/frame`;
+    $('t-p0').textContent = `${S(10)}, ${S(8)}`;
+    $('t-p1').textContent = S(9);
+  }
+
+  // ---- HUD ----
+  function hud() {
+    const st = S(0);
+    let mid = '', sub = '';
+    if (st === 0) { mid = 'SCHAKT'; sub = 'Space: down the shaft · gems on the left, depth on the right'; }
+    else if (st === 3) { mid = 'GAME OVER'; sub = `${S(2)} gems at ${S(3) * 10} m · Space to go again`; }
+    else if (paused) { mid = 'PAUSED'; sub = 'P to go on · . for one frame'; }
+    $('mid').textContent = mid;
+    $('sub').textContent = sub;
+    let note = '';
+    if (vmode === 3) note = `line ${cursor} of 262`;
+    if (S(5) !== LINES) note += (note ? ' · ' : '') + `${S(5)} lines in this frame: the picture would roll`;
+    $('note').textContent = note;
+  }
+
+  // ---- loop ----
+  let last = performance.now(), acc = 0, lineAcc = 0, n = 0;
+  function tick(now) {
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    if (!paused) {
+      if (vmode === 3) {
+        lineAcc += dt * linesPerSec;
+        while (lineAcc >= 1) {
+          lineAcc -= 1;
+          if (++cursor >= LINES) { cursor = 0; runFrame(); }
+        }
+      } else {
+        acc += dt;
+        let k = 0;
+        while (acc >= 1 / 60 && k < 4) { runFrame(); acc -= 1 / 60; k++; }
+        if (acc > 1 / 60) acc = 0;
+      }
+    }
+    drawMain();
+    hud();
+    if (!$('app').classList.contains('nopanel')) {
+      const l = vmode === 3 ? Math.min(LINES - 1, cursor) : hoverLine >= 0 ? hoverLine : selLine;
+      drawScope(Math.max(0, Math.min(LINES - 1, l)));
+      if (++n % 3 === 0) { drawBudget(); table(); drawRam(); }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  setView(0);
+  legend();
+  document.querySelectorAll('input[name=vw]').forEach(r => r.addEventListener('change', legend));
+  addEventListener('keydown', e => { if ('0567'.includes(e.key)) legend(); });
+  flags();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
