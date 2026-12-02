@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lines, normals and seeds</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<p class="kicker">Chapter 7 · Trådrymd</p>
+<h1>Lines, normals and seeds</h1>
+<p class="dek">How to show a solid object in 3D when all you can draw is lines, how to turn it without trigonometry, and how to fit a universe in a few bytes.</p>
+
+<h2>Drawing with the beam</h2>
+<p>An ordinary television builds its picture from rows, sweeping the electron beam left to right, top to bottom, the same way every time. A <em>vector</em> monitor, as used in arcade games from 1979, does something else: the beam is steered directly from point to point, drawing lines like a pen. There are no pixels and no jagged edges, only bright, sharp lines on black. The cost is that the picture is only lines, and the more lines, the longer the beam takes and the more the picture flickers.</p>
+<p>Home computers had pixel screens, but on most of them filling areas with colour was too slow for moving 3D. So 3D on home computers was drawn the vector way: each object as a set of points joined by edges, drawn with a fast line routine. This is <em>wireframe</em>. Trådrymd draws everything as line segments: the C code produces a list of lines, and the page strokes them.</p>
+
+<h2>From space to screen</h2>
+<p>An object is a list of points in its own coordinates, say a cube centred on zero. Each frame, every point is moved into the viewer's coordinates: subtract the viewer's position, then express the result along the viewer's three axes. Then comes <em>perspective</em>: a point at depth <i>z</i> lands on the screen at</p>
+<pre><code>screen x = centre x + F · x / z
+screen y = centre y − F · y / z</code></pre>
+<p>where <i>F</i> sets the field of view. Things twice as far away are half as big. That one division per point is the heart of every 3D renderer, then and now.</p>
+
+<h3>Clipping at the near plane</h3>
+<p>The division fails for points behind the eye: <i>z</i> is negative, and the point appears mirrored across the screen. A line from a point in front to a point behind would be drawn as a wild streak. So before projecting, each line is cut where it crosses a plane just in front of the eye (<i>z</i> = 1 in Trådrymd), and only the part in front is kept. Fly into a rock in the game and the clip counter in the panel moves.</p>
+
+<h2>Hidden lines from normals</h2>
+<p>A wireframe that shows every edge is hard to read: you cannot tell front from back. Removing the edges that would be hidden by the object itself makes it look solid. Doing that properly is a hard problem. For a <em>convex</em> object, one with no dents, there is a cheap and exact answer.</p>
+<p>Every face of the object has a <em>normal</em>, an arrow pointing straight out of it. A face is visible when its normal points toward the eye, which is when the dot product of the normal and the direction from the face to the eye is positive. That is three multiplications and two additions per face. An edge is drawn when at least one of the two faces it joins is visible. For a convex object that is the complete answer.</p>
+<p>There is one more saving. Instead of turning every normal into the viewer's coordinates, move the <em>eye</em> into the object's coordinates once per object, and test the normals where they are. Elite, in 1984, removed hidden lines in this way on a 2 MHz BBC Micro.</p>
+
+<figure>
+  <div class="box"><canvas id="cube"></canvas></div>
+  <div class="ctl">
+    <label><input type="checkbox" id="cull" checked> hide back faces</label>
+    <label><input type="checkbox" id="ghost"> show hidden edges dashed</label>
+    <label><input type="checkbox" id="tidy" checked> tidy the axes</label>
+    <button type="button" id="spin">pause</button>
+  </div>
+  <figcaption><b>Figure 7.1.</b> A rock in wireframe, turned by small-angle steps. With back faces hidden, the edges between two faces turned away from you disappear, and the shape reads as solid. Untick <em>tidy the axes</em> to stop the correction described below: the rock slowly grows and shears as the error builds up. <span id="err"></span></figcaption>
+</figure>
+
+<h2>Turning without trigonometry</h2>
+<p>The orientation of a ship can be stored as three angles, but then every frame needs sines and cosines, and the angles have well-known problems when they line up. The other way is to store the ship's three axes directly as vectors: which way is <em>side</em>, which way is <em>roof</em> and which way is <em>nose</em>. They are three arrows of length one at right angles to each other.</p>
+<p>To turn the nose up by a small angle <i>t</i>, rotate the nose toward the roof and the roof away from the nose:</p>
+<pre><code>nose' = nose + roof · t
+roof' = roof − nose · t</code></pre>
+<p>This works because for small angles, sin <i>t</i> ≈ <i>t</i> and cos <i>t</i> ≈ 1. There is no sine table and only two multiplications per component. The price is that each step is very slightly wrong: the vectors grow a little longer, by √(1 + <i>t</i>²), and drift away from right angles. After many steps the ship shears and swells.</p>
+<p>The fix is to straighten the axes now and then: make <em>nose</em> length one, remove from <em>roof</em> any part along <em>nose</em> and make it length one, then make <em>side</em> the cross product of the other two. This is <em>Gram–Schmidt</em> orthogonalisation, and it costs a few multiplications and one square root per object per frame. Untick the box in Figure 7.1 to watch what happens without it. Trådrymd has an overlay that does the same in the game, and it contains no <code>sin</code> or <code>cos</code> at all.</p>
+
+<h2>Throwing away whole objects</h2>
+<p>Most of the world is not in view: behind you, beside you or too far away. Testing every point of every object to find that out would waste most of the frame. Instead each object gets a <em>bounding sphere</em>, the smallest ball around it. One test of the sphere's centre against the edges of the view throws out the whole object when it is wholly outside. In Trådrymd the panel counts how much work that saves.</p>
+
+<h2>A universe from a seed</h2>
+<p>Elite's galaxies were made by a generator, not drawn. Each planet's position, economy, government and name came from numbers produced by a simple rule from a few starting values. Running the rule again recreated the galaxy exactly. The whole universe cost the memory of its generator.</p>
+<p>Trådrymd does the same on a smaller scale. A sector number seeds a xorshift generator (<a href="small.html">Chapter 6</a>), which places every rock and gives each its own shape. Each rock starts as an icosahedron, a 20-sided solid, and every corner is pushed in or out at random. When a rock splits, each half gets a new random shape from the same generator. The same sector and the same keys always play out the same way, which the tests check by replaying a game twice.</p>
+
+<h3>A world with no edge</h3>
+<p>The asteroid screen of 1979 wrapped: fly off the right edge and you appear on the left. Trådrymd's sector does the same in three dimensions. It is a cube whose opposite faces are joined, a shape mathematicians call a 3-torus. Every distance is measured the short way round. The view reaches less than half the cube, so you never see the seam, and you never see the same rock twice in one direction.</p>
+
+<div class="play"><b>TRÅDRYMD</b><span>Turn culling, the axis correction and the clipping on and off while you fly, from the panel.</span><a class="go" href="../tradrymd/">play ▸</a></div>
+</main>
+<script src="book.js"></script>
+<script>
+(function () {
+  const cv = document.getElementById('cube'), W = 640, H = 340;
+  const ctx = figCanvas(cv, W, H);
+  // a rock: an icosahedron with its corners pushed in and out, seeded
+  const g = (1 + Math.sqrt(5)) / 2, rnd = figRng(1979);
+  let V = [[-1, g, 0], [1, g, 0], [-1, -g, 0], [1, -g, 0], [0, -1, g], [0, 1, g], [0, -1, -g], [0, 1, -g], [g, 0, -1], [g, 0, 1], [-g, 0, -1], [-g, 0, 1]];
+  V = V.map(v => { const k = (0.8 + rnd() * 0.25) / Math.hypot(...v); return v.map(c => c * k); });
+  const F = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const N = F.map(([a, b, c]) => { const n = cross(sub(V[b], V[a]), sub(V[c], V[a])); const ctr = [0, 1, 2].map(i => (V[a][i] + V[b][i] + V[c][i]) / 3); return dot(n, ctr) < 0 ? n.map(x => -x) : n; });
+  // edges and the two faces each one separates
+  const E = new Map();
+  F.forEach((f, fi) => f.forEach((a, k) => { const b = f[(k + 1) % 3], key = Math.min(a, b) + ',' + Math.max(a, b); (E.get(key) || E.set(key, []).get(key)).push(fi); }));
+  // the rock's axes, nudged by small angles
+  let side = [1, 0, 0], roof = [0, 1, 0], nose = [0, 0, 1], running = true, frames = 0;
+  const turn = (a, b, t) => { const a2 = a.map((x, i) => x + b[i] * t), b2 = b.map((x, i) => x - a[i] * t); return [a2, b2]; };
+  function tidy() {
+    const n = Math.hypot(...nose); nose = nose.map(x => x / n);
+    const d = dot(roof, nose); roof = roof.map((x, i) => x - nose[i] * d);
+    const r = Math.hypot(...roof); roof = roof.map(x => x / r);
+    side = cross(roof, nose);
+  }
+  document.getElementById('spin').onclick = e => { running = !running; e.target.textContent = running ? 'pause' : 'turn'; };
+  function frame() {
+    if (running) {
+      [nose, roof] = turn(nose, roof, 0.021);
+      [side, nose] = turn(side, nose, 0.013);
+      [side, roof] = turn(side, roof, 0.006);
+      frames++;
+      if (document.getElementById('tidy').checked) tidy();
+    }
+    draw();
+    requestAnimationFrame(frame);
+  }
+  function draw() {
+    const C = figColors();
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+    const cull = document.getElementById('cull').checked, ghost = document.getElementById('ghost').checked;
+    // the eye at z = -5 in view space; put it into the rock's space
+    const eyeView = [0, 0, -4.2];
+    const eye = [dot(eyeView, side), dot(eyeView, roof), dot(eyeView, nose)];
+    const P = V.map(v => {
+      const x = v[0] * side[0] + v[1] * roof[0] + v[2] * nose[0];
+      const y = v[0] * side[1] + v[1] * roof[1] + v[2] * nose[1];
+      const z = v[0] * side[2] + v[1] * roof[2] + v[2] * nose[2] + 4.2;
+      return [W / 2 + 560 * x / z, H / 2 - 560 * y / z];
+    });
+    const vis = F.map((f, i) => dot(N[i], sub(eye, V[f[0]])) > 0);
+    let drawn = 0;
+    for (const [key, fs] of E) {
+      const [a, b] = key.split(',').map(Number);
+      const show = !cull || vis[fs[0]] || vis[fs[1]];
+      if (!show && !ghost) continue;
+      ctx.beginPath(); ctx.moveTo(P[a][0], P[a][1]); ctx.lineTo(P[b][0], P[b][1]);
+      if (show) { ctx.setLineDash([]); ctx.strokeStyle = C.b; ctx.lineWidth = 2; drawn++; }
+      else { ctx.setLineDash([4, 5]); ctx.strokeStyle = C.faint; ctx.lineWidth = 1; }
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    const len = Math.hypot(...nose), sq = Math.abs(dot(nose, roof));
+    ctx.font = '12px ui-monospace, Menlo, monospace'; ctx.fillStyle = C.soft;
+    ctx.fillText(`edges drawn ${drawn} of ${E.size}`, 12, 20);
+    ctx.fillText(`|nose| = ${len.toFixed(4)}   nose·roof = ${sq.toFixed(4)}`, 12, 38);
+    ctx.fillText(`steps ${frames}`, 12, 56);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

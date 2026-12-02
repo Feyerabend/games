@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Timeline</title>
+<link rel="stylesheet" href="style.css">
+<style>
+.filters { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 24px; font: 13px var(--mono); }
+.filters label { border: 1px solid var(--rule); padding: 3px 10px; border-radius: 3px; cursor: pointer; display: flex; gap: 6px; align-items: center; }
+.filters input { accent-color: var(--accent); }
+.tl li[data-k=world] { --c: var(--fig-d); }
+.tl li[data-k=machine] { --c: var(--fig-b); }
+.tl li[data-k=game] { --c: var(--fig-a); }
+.tl li[data-k=method] { --c: var(--fig-c); }
+.tl li[data-k=sweden] { --c: var(--fig-e); }
+.tl li.off { display: none; }
+</style>
+</head>
+<body>
+<main>
+<p class="kicker">Chapter 14</p>
+<h1>Timeline</h1>
+<p class="dek">From noughts and crosses on a laboratory computer to fantasy consoles: the machines, the games, the methods and the world around them, with the six games marked where their ideas appear.</p>
+
+<div class="filters" id="filters">
+  <label><input type="checkbox" value="world" checked> the world</label>
+  <label><input type="checkbox" value="machine" checked> machines</label>
+  <label><input type="checkbox" value="game" checked> games</label>
+  <label><input type="checkbox" value="method" checked> methods</label>
+  <label><input type="checkbox" value="sweden" checked> Sweden</label>
+</div>
+
+<ol class="tl" id="tl"></ol>
+<p class="small">Colours: <span style="color:var(--fig-d)">●</span> the world, <span style="color:var(--fig-b)">●</span> machines, <span style="color:var(--fig-a)">●</span> games, <span style="color:var(--fig-c)">●</span> methods, <span style="color:var(--fig-e)">●</span> Sweden. Links in brackets lead to the game that uses the idea.</p>
+</main>
+<script src="book.js"></script>
+<script>
+(function () {
+  const G = { tradrymd: 'Trådrymd', stollgang: 'Stollgång', serpentin: 'Serpentin', fjallpost: 'Fjällpost', taklopp: 'Taklopp', kvarter: 'Kvarter' };
+  // [year, kind, text, game?]
+  const E = [
+    ['1950s'],
+    [1952, 'game', '<b>OXO</b>: noughts and crosses on EDSAC, Cambridge, by A. S. Douglas.'],
+    [1958, 'game', '<b>Tennis for Two</b> on an oscilloscope at Brookhaven National Laboratory.'],
+    ['1960s'],
+    [1962, 'game', '<b>Spacewar!</b> on the PDP-1 at MIT, passed from machine to machine on paper tape.'],
+    [1966, 'machine', 'Ralph Baer begins work on games for the television set.'],
+    ['1970s'],
+    [1970, 'method', "Conway's <b>Game of Life</b>, the best-known cellular automaton.", 'stollgang'],
+    [1971, 'machine', 'Intel 4004, the first microprocessor on one chip.'],
+    [1971, 'game', '<b>Galaxy Game</b> and <b>Computer Space</b>, the first coin-operated video games.'],
+    [1972, 'machine', 'Magnavox <b>Odyssey</b>, the first home console.'],
+    [1972, 'game', "Atari's <b>Pong</b>."],
+    [1975, 'machine', 'MOS 6502 and the Altair 8800 kit computer. Hobby clubs form.'],
+    [1976, 'game', '<b>Adventure</b>, a cave explored by typed commands; PLATO dungeon games in the mid-70s.', 'stollgang'],
+    [1977, 'machine', 'Apple II, Commodore PET, TRS-80; the Atari VCS with 128 bytes of memory.'],
+    [1978, 'game', "Taito's <b>Space Invaders</b>: the marching formation.", 'tradrymd'],
+    [1978, 'sweden', 'The <b>ABC 80</b> from Luxor in Motala goes on sale in August.'],
+    [1979, 'game', "Atari's <b>Asteroids</b> on a vector monitor: rocks that split, a screen that wraps.", 'tradrymd'],
+    [1979, 'world', 'The Soviet Union invades Afghanistan in December.'],
+    ['1980s'],
+    [1980, 'game', '<b>Rogue</b> at UC Santa Cruz: a new dungeon every game, in letters.', 'stollgang'],
+    [1980, 'game', '<b>Battlezone</b> in green wireframe; <b>Pac-Man</b>; <b>Missile Command</b>.', 'tradrymd'],
+    [1980, 'method', "Loren Carpenter's <b>Vol Libre</b> at SIGGRAPH: fractal mountains on film.", 'fjallpost'],
+    [1980, 'sweden', '2 December: <b>Studio S</b> broadcasts "Vem behöver video?" and the word <em>videovåld</em> is born.'],
+    [1980, 'machine', 'Sinclair ZX80, under £100.'],
+    [1981, 'machine', 'BBC Micro, VIC-20, IBM PC.'],
+    [1981, 'game', "Nintendo's <b>Donkey Kong</b>: the platform game.", 'taklopp'],
+    [1981, 'sweden', 'A law against spreading films with crude violence; Soviet submarine U 137 aground near Karlskrona.'],
+    [1981, 'world', '"Home Taping Is Killing Music"; Britain\'s Micros in Schools scheme.'],
+    [1982, 'machine', 'ZX Spectrum and Commodore 64.'],
+    [1982, 'method', 'Fournier, Fussell and Carpenter publish midpoint displacement.', 'fjallpost'],
+    [1982, 'game', '<b>Zaxxon</b>, the isometric view in the arcade.', 'kvarter'],
+    [1982, 'game', '<b>Pole Position</b>: the road drawn row by row.', 'serpentin'],
+    [1982, 'sweden', 'The state begins the <b>Compis</b> school computer project.'],
+    [1983, 'world', 'The North American video game crash begins; <b>WarGames</b> and <b>The Day After</b>.'],
+    [1983, 'machine', "Nintendo's <b>Famicom</b>: tile maps and a scroll register.", 'taklopp'],
+    [1983, 'method', 'Lance Williams describes mipmaps.', 'fjallpost'],
+    [1983, 'sweden', 'The Commodore 64 arrives in Sweden.'],
+    [1984, 'game', '<b>Elite</b>: wireframe 3D with hidden lines, eight galaxies from a seed.', 'tradrymd'],
+    [1984, 'game', '<b>Tetris</b> in Moscow.'],
+    [1984, 'method', "Lucasfilm Games shows fractal landscapes on 8-bit computers (released 1985).", 'fjallpost'],
+    [1984, 'world', 'Women earn about 37% of US computer science degrees, the peak before a long decline.'],
+    [1984, 'sweden', 'Compis enters Swedish schools.'],
+    [1985, 'machine', 'NES in North America; Amiga and Atari ST.'],
+    [1985, 'game', '<b>Super Mario Bros.</b>: the smooth-scrolling platformer.', 'taklopp'],
+    [1986, 'game', '<b>Out Run</b>: hills, crests and branching roads.', 'serpentin'],
+    [1986, 'method', 'Gavin Miller on height-field terrain maps.', 'fjallpost'],
+    [1986, 'sweden', 'Olof Palme is murdered; Chernobyl fallout is first detected at Forsmark.'],
+    [1987, 'machine', 'VGA graphics on the PC; the Acorn Archimedes and its ARM processor.'],
+    [1987, 'sweden', '<b>Fairlight</b> founded at Easter; the Triad &amp; Fairlight copy party in Stockholm.'],
+    [1989, 'game', '<b>SimCity</b>: a city as a set of rules.', 'kvarter'],
+    [1989, 'machine', "Nintendo's <b>Game Boy</b>, sold with Tetris."],
+    [1989, 'world', 'The Berlin Wall falls in November.'],
+    ['1990s'],
+    [1990, 'machine', 'Super Famicom: several scrolling layers, one that rotates and scales.'],
+    [1991, 'world', 'The World Wide Web is created at CERN.'],
+    [1992, 'game', '<b>Comanche</b>: height-field terrain drawn column by column; <b>Wolfenstein 3D</b>: one ray per column.', 'fjallpost'],
+    [1992, 'sweden', "Digital Illusions' <b>Pinball Dreams</b>, made by former demosceners."],
+    [1993, 'game', '<b>Doom</b>: binary space partitioning sorts the walls.'],
+    [1994, 'machine', 'Sony PlayStation: textured polygons in hardware.'],
+    [1994, 'sweden', '<b>DreamHack</b> begins as a LAN party in Malung.'],
+    [1997, 'method', 'MAME begins preserving arcade machines through emulation.'],
+    [1998, 'sweden', 'The <b>hem-PC-reform</b> puts computers in Swedish homes.'],
+    ['2000s'],
+    [2001, 'method', 'Recursive shadowcasting described on RogueBasin.', 'stollgang'],
+    [2003, 'machine', 'Steam: games sold by download.'],
+    [2008, 'game', '<b>Spelunky</b>: generated levels in a platform game.'],
+    [2009, 'game', '<b>Minecraft</b>, from Sweden: an endless world from a seed.'],
+    ['2010s'],
+    [2010, 'method', 'Dijkstra maps popularised for roguelikes.', 'stollgang'],
+    [2015, 'machine', 'PICO-8, a fantasy console with deliberate limits.'],
+    [2016, 'game', '<b>No Man\'s Sky</b>: a galaxy from a seed, as in Elite.'],
+    [2017, 'machine', 'WebAssembly ships in all major browsers.'],
+    [2018, 'game', "<b>Celeste</b>'s developers explain coyote time and the jump buffer.", 'taklopp'],
+    ['2020s'],
+    [2020, 'world', 'Finland lists the demoscene as national intangible cultural heritage; other countries, Sweden among them, follow.'],
+  ];
+  let html = '';
+  for (const e of E) {
+    if (e.length === 1) { html += `<li class="decade"><span class="y">${e[0]}</span><span class="t"></span></li>`; continue; }
+    const [y, k, t, g] = e;
+    html += `<li data-k="${k}"><span class="y">${y}</span><span class="t"><span class="kind">${k === 'sweden' ? 'Sweden' : k}</span>${t}${g ? ` <a class="tag" href="../${g}/">[${G[g]}]</a>` : ''}</span></li>`;
+  }
+  document.getElementById('tl').innerHTML = html;
+  const boxes = [...document.querySelectorAll('#filters input')];
+  function filter() { const on = new Set(boxes.filter(b => b.checked).map(b => b.value)); document.querySelectorAll('#tl li[data-k]').forEach(li => li.classList.toggle('off', !on.has(li.dataset.k))); }
+  boxes.forEach(b => b.onchange = filter);
+})();
+</script>
+</body>
+</html>

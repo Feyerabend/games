@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dungeons by rule</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<p class="kicker">Chapter 8 · Stollgång</p>
+<h1>Dungeons by rule</h1>
+<p class="dek">A level nobody designed, which is still fair to play: rooms by splitting, caves by a simple automaton, sight that never looks behind walls, and monsters that find you by walking downhill.</p>
+
+<h2>A new dungeon every game</h2>
+<p>When Michael Toy and Glenn Wichman wrote Rogue at UC Santa Cruz around 1980, they wanted a game that would surprise even its authors. The dungeon was generated afresh each time. Wichman later described the method as a tic-tac-toe board: the screen was divided into a 3 × 3 grid, each cell could hold one room of random size, and corridors joined neighbouring cells. Some cells were left empty or held only a turn in a corridor. The grid guaranteed that every room could be reached, which purely random placement did not.</p>
+<p>The game was drawn in letters on an 80 × 24 terminal: <code>@</code> for you, <code>#</code> for corridors, letters for monsters. That limitation became a convention, kept long after graphics were possible, because letters are quick to read and need no artist. Stollgång keeps it, drawing an 80 × 24 grid of characters on a canvas.</p>
+<p>Rogue's methods were simple. The methods below are those of the genre as it grew over the following decades, shared among hobbyists on the internet. They are what Stollgång uses.</p>
+
+<h2>Rooms by splitting</h2>
+<p><em>Binary space partitioning</em>, or BSP, starts with the whole level as one rectangle. Split it in two, across its longer side, at a random point not too near either end. Split each half the same way, and so on, until the pieces are about room-sized. The result is a tree: the whole level at the root, the final rectangles at the leaves.</p>
+<p>Put one room inside each leaf, a little smaller than the leaf so walls do not touch. Then walk back up the tree: at every split, dig one corridor from a room on one side to a room on the other. Since every split is bridged, every room is connected to every other <em>by construction</em>. No search is needed afterwards to check. A few extra corridors between random rooms add loops, so the level has more than one route round.</p>
+
+<figure>
+  <div class="box"><canvas id="gen"></canvas></div>
+  <div class="ctl">
+    <label><input type="radio" name="gk" value="bsp" checked> rooms (BSP)</label>
+    <label><input type="radio" name="gk" value="cave"> caves (automaton)</label>
+    <label>stage <input type="range" id="gs" min="0" max="6" value="6"></label>
+    <button type="button" id="gn">new seed</button>
+  </div>
+  <figcaption><b>Figure 8.1.</b> The two generators, stage by stage. <span id="gcap"></span></figcaption>
+</figure>
+
+<h2>Caves by an automaton</h2>
+<p>Natural caves need a different method. Start with the level filled with random noise: each cell rock with a probability of about 45 percent. Then apply one simple rule to every cell at once: <em>a cell becomes rock if at least five of the nine cells in its 3 × 3 neighbourhood are rock, otherwise floor.</em> Repeat four or five times. Isolated specks of rock dissolve, isolated holes fill in, and the noise clumps into smooth caverns and passages. This is a <em>cellular automaton</em>, the same family of rules as John Conway's Game of Life (1970).</p>
+<p>The rule makes caves that look right, but it promises nothing about connections. Some caverns end up sealed off. So after the automaton, a <em>flood fill</em> labels each separate cave: start at a floor cell, spread to every floor neighbour, and give the region a number. Tiny regions are filled in. The rest are joined to the largest by digging a tunnel. Stollgång's tests caught a subtle ordering bug here: if a tunnel runs through a speck before the speck is filled, filling the speck cuts the tunnel. The specks have to go first.</p>
+<p>Because every random number is drawn in the same order whether the generator runs to the end or stops early, both generators can be paused at any stage and still show the same level. Figure 8.1 and the panel in Stollgång both use that.</p>
+
+<h2>Sight: recursive shadowcasting</h2>
+<p>In a dark mine you see what your lamp reaches and nothing behind walls. The obvious way to compute that is to cast a ray from your eye to every cell in range and stop at the first wall. That looks at the same cells many times, and rays that are close together can disagree, giving holes and asymmetric sight.</p>
+<p><em>Shadowcasting</em> scans outward instead. Divide the view around the eye into eight triangular <em>octants</em>. In each, walk row by row away from the eye, keeping track of the range of slopes that is still open: at the start, the whole octant. When a row contains a wall, it blocks a slice of slopes. The open part beyond it is handed to a new call of the same procedure, which carries on from the next row with a narrower range. Cells in shadow are never visited at all. In a corridor, Stollgång's scan touches about fifty of the 289 cells within its square of range.</p>
+
+<figure>
+  <div class="box"><canvas id="fov"></canvas></div>
+  <div class="ctl">
+    <label><input type="radio" name="fm" value="fov" checked> what you see</label>
+    <label><input type="radio" name="fm" value="dist"> distance map</label>
+    <label><input type="radio" name="fm" value="flee"> flee map</label>
+    <label>lamp <input type="range" id="fr" min="2" max="14" value="8"></label>
+  </div>
+  <figcaption><b>Figure 8.2.</b> Click or tap to move the eye. <em>What you see</em> marks the cells shadowcasting found visible. Cells it examined but found hidden are shaded lighter, and cells it never visited are left dark. <em>Distance map</em> shows every cell's walking distance from you, the map the monsters walk downhill on. <em>Flee map</em> shows the map for running away, described below.</figcaption>
+</figure>
+
+<h2>Monsters: Dijkstra maps</h2>
+<p>A monster that wants to reach you needs a path. Giving every monster its own path search is expensive and needs updating whenever you move. The <em>Dijkstra map</em> turns the problem around. Once per turn, run one breadth-first search from you: you are 0, your neighbours 1, their neighbours 2, and so on through every reachable cell. Now every monster only needs to step to its neighbour with the lowest number, like water running downhill. One search serves every monster.</p>
+<p>The same map does other jobs when it is changed. Multiply every number by about −1.2 and let the values settle: now downhill leads <em>away</em> from you, and toward open ground rather than into the nearest dead end, because the settling lets distant open areas pull harder. Wounded monsters use that map to flee. Put the goals at the edge of the unexplored area instead of at the player, and downhill leads to the nearest unknown cell; Stollgång's auto-explore key walks that map. The ladder down is placed at the highest number on a map started from the ladder up, so the two are as far apart as the level allows.</p>
+
+<h3>Speed as energy</h3>
+<p>Turn-based games still need some monsters to be faster than others. Each turn, every creature gains energy equal to its speed and acts once for every 100 it has saved. A bat at speed 200 acts twice for each of your turns. A troll at 60 skips two turns in five. It is a fixed timestep (<a href="small.html">Chapter 6</a>) for a game that has no clock.</p>
+
+<div class="play"><b>STOLLGÅNG</b><span>The panel replays how your current level was built, and overlays show the field of view and the maps.</span><a class="go" href="../stollgang/">play ▸</a></div>
+</main>
+<script src="book.js"></script>
+<script>
+(function () {
+  // ---------- figure 8.1: BSP and the cave automaton ----------
+  const gc = document.getElementById('gen'), GW = 64, GH = 32, CS = 10;
+  const gx = figCanvas(gc, GW * CS, GH * CS);
+  let seed = 7;
+  function bsp(rnd, stage) {
+    const g = Array.from({ length: GH }, () => new Array(GW).fill(1)), lines = [];
+    const leaves = [];
+    function split(x, y, w, h, depth) {
+      const canW = w > 16, canH = h > 10;
+      if (depth >= Math.min(stage, 4) || (!canW && !canH)) { leaves.push([x, y, w, h]); return null; }
+      const vert = canW && (!canH || w / h > 1.2 || (w / h > 0.8 && rnd() < 0.5));
+      if (vert) { const s = 8 + Math.floor(rnd() * (w - 16 + 1)); lines.push([x + s, y, x + s, y + h]); return [split(x, y, s, h, depth + 1), split(x + s, y, w - s, h, depth + 1)]; }
+      const s = 5 + Math.floor(rnd() * (h - 10 + 1)); lines.push([x, y + s, x + w, y + s]); return [split(x, y, w, s, depth + 1), split(x, y + s, w, h - s, depth + 1)];
+    }
+    const tree = split(0, 0, GW, GH, 0);
+    const rooms = [];
+    if (stage >= 5) for (const [x, y, w, h] of leaves) {
+      const rw = Math.max(3, Math.floor(w * (0.5 + rnd() * 0.35))), rh = Math.max(3, Math.floor(h * (0.5 + rnd() * 0.35)));
+      const rx = x + 1 + Math.floor(rnd() * Math.max(1, w - rw - 1)), ry = y + 1 + Math.floor(rnd() * Math.max(1, h - rh - 1));
+      for (let j = ry; j < Math.min(GH - 1, ry + rh); j++) for (let i = rx; i < Math.min(GW - 1, rx + rw); i++) g[j][i] = 0;
+      rooms.push([rx, ry, rw, rh]);
+    }
+    // corridors: bridge every split (approximated by joining neighbouring leaves in tree order)
+    if (stage >= 6) {
+      function centre(r) { return [r[0] + (r[2] >> 1), r[1] + (r[3] >> 1)]; }
+      let idx = 0;
+      function walk(t) { if (t === null) return [rooms[idx++]]; const a = walk(t[0]), b = walk(t[1]); dig(centre(a[a.length - 1]), centre(b[0])); return a.concat(b); }
+      function dig([x0, y0], [x1, y1]) { let x = x0, y = y0; while (x !== x1) { g[y][x] = 0; x += Math.sign(x1 - x); } while (y !== y1) { g[y][x] = 0; y += Math.sign(y1 - y); } }
+      walk(tree);
+    }
+    return { g, lines, leaves, rooms };
+  }
+  function cave(rnd, stage) {
+    let g = Array.from({ length: GH }, (_, y) => Array.from({ length: GW }, (_, x) => (x === 0 || y === 0 || x === GW - 1 || y === GH - 1 || rnd() < 0.45) ? 1 : 0));
+    for (let s = 0; s < Math.min(stage, 5); s++) {
+      const n = g.map(r => r.slice());
+      for (let y = 1; y < GH - 1; y++) for (let x = 1; x < GW - 1; x++) {
+        let c = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) c += g[y + j][x + i];
+        n[y][x] = c >= 5 ? 1 : 0;
+      }
+      g = n;
+    }
+    let labels = null;
+    if (stage >= 6) {
+      labels = Array.from({ length: GH }, () => new Array(GW).fill(-1));
+      const sizes = [];
+      for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) if (!g[y][x] && labels[y][x] < 0) {
+        const id = sizes.length, st = [[x, y]]; labels[y][x] = id; let n = 0;
+        while (st.length) { const [a, b] = st.pop(); n++; for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = a + i, v = b + j; if (!g[v][u] && labels[v][u] < 0) { labels[v][u] = id; st.push([u, v]); } } }
+        sizes.push(n);
+      }
+      let big = 0; sizes.forEach((s, i) => { if (s > sizes[big]) big = i; });
+      for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) if (labels[y][x] >= 0 && sizes[labels[y][x]] < 6) { g[y][x] = 1; labels[y][x] = -1; }
+      // tunnel each remaining region to the biggest
+      const seen = new Set([big]);
+      for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+        const l = labels[y][x]; if (l < 0 || seen.has(l)) continue; seen.add(l);
+        let best = null, bd = 1e9;
+        for (let v = 0; v < GH; v++) for (let u = 0; u < GW; u++) if (labels[v][u] === big) { const d = Math.abs(u - x) + Math.abs(v - y); if (d < bd) { bd = d; best = [u, v]; } }
+        let a = x, b = y; while (a !== best[0]) { a += Math.sign(best[0] - a); if (g[b][a]) { g[b][a] = 0; labels[b][a] = -2; } } while (b !== best[1]) { b += Math.sign(best[1] - b); if (g[b][a]) { g[b][a] = 0; labels[b][a] = -2; } }
+      }
+    }
+    return { g, labels };
+  }
+  const CAPS = {
+    bsp: ['The whole level, one rectangle.', 'Split once, across the longer side.', 'Each half split again.', 'Three levels of splits.', 'Four: the leaves are nearly room-sized.', 'A room inside each leaf, smaller than the leaf.', 'Every split bridged by a corridor: all rooms connected by construction.'],
+    cave: ['Random noise: about 45% rock.', 'One pass of the rule: rock if 5 of 9 are rock.', 'Two passes.', 'Three passes: the noise is clumping.', 'Four passes.', 'Five passes: smooth caverns, some sealed off.', 'Flood fill: each colour is a separate cave. Specks are filled, and the others are tunnelled (marked) to the largest.'],
+  };
+  function drawGen() {
+    const C = figColors(), kind = document.querySelector('input[name=gk]:checked').value, st = +document.getElementById('gs').value;
+    const rnd = figRng(seed * 2654435761 + (kind === 'bsp' ? 1 : 2));
+    gx.fillStyle = C.bg; gx.fillRect(0, 0, GW * CS, GH * CS);
+    const pal = [C.a, C.b, C.c, C.d, C.e];
+    if (kind === 'bsp') {
+      const { g, lines } = bsp(rnd, st);
+      for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) { gx.fillStyle = g[y][x] ? C.rule : C.bg; gx.fillRect(x * CS, y * CS, CS - 1, CS - 1); }
+      gx.strokeStyle = C.a; gx.lineWidth = 2; gx.globalAlpha = st >= 5 ? 0.35 : 1;
+      for (const [x0, y0, x1, y1] of lines) { gx.beginPath(); gx.moveTo(x0 * CS, y0 * CS); gx.lineTo(x1 * CS, y1 * CS); gx.stroke(); }
+      gx.globalAlpha = 1;
+    } else {
+      const { g, labels } = cave(rnd, st);
+      for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+        let col = g[y][x] ? C.rule : C.bg;
+        if (labels && !g[y][x]) col = labels[y][x] === -2 ? C.ink : pal[labels[y][x] % 5];
+        gx.fillStyle = col; gx.fillRect(x * CS, y * CS, CS - 1, CS - 1);
+      }
+    }
+    document.getElementById('gcap').textContent = CAPS[kind][st];
+  }
+  document.querySelectorAll('input[name=gk]').forEach(r => r.onchange = drawGen);
+  document.getElementById('gs').oninput = drawGen;
+  document.getElementById('gn').onclick = () => { seed++; drawGen(); };
+  addEventListener('themechange', drawGen);
+  drawGen();
+
+  // ---------- figure 8.2: shadowcasting and Dijkstra maps ----------
+  const MAP = [
+    '################################################',
+    '#..........#...........#.......................#',
+    '#..........#...........#.......................#',
+    '#..........#.....#.....#.......######..........#',
+    '#..........+.....#.....+.......#....#..........#',
+    '#..........#.....#.....#.......#....#..........#',
+    '######.#####.....#.....#.......##.###..........#',
+    '#..........#.....#.....####.####...............#',
+    '#..........#...........#..........#............#',
+    '#....#.....#...........#..........#....#.......#',
+    '#..........######.######..........#....#.......#',
+    '#....#.....#...........#..........#....#.......#',
+    '#..........#...........+..........######.......#',
+    '#..........#...........#.......................#',
+    '################################################',
+  ];
+  const FW = MAP[0].length, FH = MAP.length, FS = 13;
+  const fc = document.getElementById('fov'), fx = figCanvas(fc, FW * FS, FH * FS);
+  const wall = (x, y) => x < 0 || y < 0 || x >= FW || y >= FH || MAP[y][x] === '#';
+  let px = 15, py = 7;
+  fc.onclick = e => {
+    const r = fc.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / r.width * FW), y = Math.floor((e.clientY - r.top) / r.height * FH);
+    if (!wall(x, y)) { px = x; py = y; drawFov(); }
+  };
+  const OCT = [[1, 0, 0, 1], [0, 1, 1, 0], [0, -1, 1, 0], [-1, 0, 0, 1], [-1, 0, 0, -1], [0, -1, -1, 0], [0, 1, -1, 0], [1, 0, 0, -1]];
+  function shadowcast(R) {
+    const vis = new Set([px + ',' + py]), exam = new Set();
+    const r2 = R * R + R;
+    function cast(row, start, end, xx, xy, yx, yy) {
+      if (start < end) return;
+      let newStart = 0;
+      for (let j = row; j <= R; j++) {
+        let blocked = false;
+        for (let dx = -j, dy = -j; dx <= 0; dx++) {
+          const X = px + dx * xx + dy * xy, Y = py + dx * yx + dy * yy;
+          const ls = (dx - 0.5) / (dy + 0.5), rs = (dx + 0.5) / (dy - 0.5);
+          if (start < rs) continue; if (end > ls) break;
+          exam.add(X + ',' + Y);
+          if (dx * dx + dy * dy <= r2) vis.add(X + ',' + Y);
+          if (blocked) {
+            if (wall(X, Y)) { newStart = rs; continue; }
+            blocked = false; start = newStart;
+          } else if (wall(X, Y) && j < R) {
+            blocked = true; cast(j + 1, start, ls, xx, xy, yx, yy); newStart = rs;
+          }
+        }
+        if (blocked) break;
+      }
+    }
+    for (const [a, b, c, d] of OCT) cast(1, 1, 0, a, b, c, d);
+    return { vis, exam };
+  }
+  function dmap(sign) {
+    const D = Array.from({ length: FH }, () => new Array(FW).fill(Infinity));
+    D[py][px] = 0; const q = [[px, py]];
+    while (q.length) { const [x, y] = q.shift(); for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const u = x + i, v = y + j; if ((i || j) && !wall(u, v) && D[v][u] > D[y][x] + 1) { D[v][u] = D[y][x] + 1; q.push([u, v]); } } }
+    if (sign > 0) return D;
+    const Fm = D.map(r => r.map(v => v === Infinity ? Infinity : v * -1.2));
+    for (let pass = 0; pass < 40; pass++) {
+      let changed = false;
+      const order = pass % 2 ? [FH - 1, -1, -1] : [0, FH, 1];
+      for (let y = order[0]; y !== order[1]; y += order[2]) for (let xi = 0; xi < FW; xi++) {
+        const x = pass % 2 ? FW - 1 - xi : xi; if (wall(x, y)) continue;
+        for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const u = x + i, v = y + j; if ((i || j) && !wall(u, v) && Fm[y][x] > Fm[v][u] + 1) { Fm[y][x] = Fm[v][u] + 1; changed = true; } }
+      }
+      if (!changed) break;
+    }
+    return Fm;
+  }
+  function drawFov() {
+    const C = figColors(), mode = document.querySelector('input[name=fm]:checked').value, R = +document.getElementById('fr').value;
+    fx.fillStyle = C.bg; fx.fillRect(0, 0, FW * FS, FH * FS);
+    fx.font = `${FS}px ui-monospace, Menlo, monospace`; fx.textAlign = 'center'; fx.textBaseline = 'middle';
+    let D = null, lo = 0, hi = 1;
+    if (mode !== 'fov') { D = dmap(mode === 'dist' ? 1 : -1); for (const r of D) for (const v of r) if (v !== Infinity) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }
+    const { vis, exam } = shadowcast(R);
+    for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) {
+      const k = x + ',' + y, cx = x * FS + FS / 2, cy = y * FS + FS / 2;
+      if (mode === 'fov') {
+        if (vis.has(k)) { fx.fillStyle = C.e; fx.globalAlpha = 0.28; fx.fillRect(x * FS, y * FS, FS, FS); fx.globalAlpha = 1; }
+        else if (exam.has(k)) { fx.fillStyle = C.rule; fx.globalAlpha = 0.6; fx.fillRect(x * FS, y * FS, FS, FS); fx.globalAlpha = 1; }
+        fx.fillStyle = vis.has(k) ? C.ink : C.faint;
+        if (vis.has(k) || exam.has(k) || MAP[y][x] === '#') { fx.globalAlpha = vis.has(k) ? 1 : 0.35; fx.fillText(MAP[y][x] === '+' ? '+' : MAP[y][x], cx, cy); fx.globalAlpha = 1; }
+      } else {
+        const v = D[y][x];
+        if (v !== Infinity) { const t = (v - lo) / (hi - lo || 1); fx.fillStyle = mode === 'dist' ? C.b : C.a; fx.globalAlpha = 0.12 + 0.7 * (1 - t); fx.fillRect(x * FS, y * FS, FS, FS); fx.globalAlpha = 1; }
+        else { fx.fillStyle = C.faint; fx.fillText('#', cx, cy); }
+      }
+    }
+    fx.fillStyle = C.a; fx.font = `bold ${FS + 2}px ui-monospace, Menlo, monospace`; fx.fillText('@', px * FS + FS / 2, py * FS + FS / 2 + 1);
+    if (mode === 'fov') { fx.textAlign = 'left'; fx.font = '12px ui-monospace, Menlo, monospace'; fx.fillStyle = C.soft; fx.fillText(`visible ${vis.size}, examined ${exam.size}`, 6, FH * FS - 6); }
+  }
+  document.querySelectorAll('input[name=fm]').forEach(r => r.onchange = drawFov);
+  document.getElementById('fr').oninput = drawFov;
+  addEventListener('themechange', drawFov);
+  drawFov();
+})();
+</script>
+</body>
+</html>

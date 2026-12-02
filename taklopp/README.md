@@ -152,6 +152,20 @@ street is kept; if not, the next seed is tried. A test checks that a
 keys it found, and view `3` draws its path, with the arcs of a held and a
 tapped jump from where you stand.
 
+## History
+
+In 1983 home consoles kept the world in video memory as a small map of
+tile numbers, a little bigger than the screen, with a register that said
+where the picture began. Scrolling meant writing one new column of tile
+numbers now and then; the hardware did the rest. By 1985 platform games
+used it to run through long worlds pixel by pixel at 60 frames a second,
+with momentum and jumps whose height you control. The forgiving touches
+(a jump pressed early still counts, a jump just after the edge still
+works) were later given names: the jump buffer and coyote time. Taklopp
+has no tile hardware, so it builds the ring in memory and reads the
+picture out of it the same way. The
+[book](../index.html) at the top of the collection tells the longer story.
+
 ## Files
 
 | file | contents |

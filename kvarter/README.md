@@ -128,6 +128,17 @@ disturb anything built.
 7. **Growth.** Each zone tile that has power and a road weighs demand, land
    value, pollution and commute, and builds up or runs down a level.
 
+## History
+
+In 1982 arcade games tilted the playfield to a diagonal, showing the top
+and two sides of everything with no 3D maths: the isometric view. In 1989
+the city simulation arrived: a game with no goal and no end, where you
+zone land, lay roads and power lines, and a city grows or decays by rules
+of its own, month by month. Kvarter puts the two together, and draws its
+isometric world with a software rasterizer rather than pre-drawn tiles,
+which machines of the time could not afford. The
+[book](../index.html) at the top of the collection tells the longer story.
+
 ## Files
 
 | file | contents |

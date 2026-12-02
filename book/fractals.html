@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mountains from noise</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<p class="kicker">Chapter 10 · Fjällpost</p>
+<h1>Mountains from noise</h1>
+<p class="dek">A mountain range can be grown from a handful of random numbers, by splitting and nudging until the detail is fine enough. Then it has to be worn down, lit and drawn, column by column.</p>
+
+<h2>A film from 1980</h2>
+<p>At the SIGGRAPH computer graphics conference in 1980, Loren Carpenter, then at Boeing, showed a short film called <em>Vol Libre</em>: a flight over mountains, rendered frame by frame by a computer. Nobody had modelled the mountains. They were made by a rule. Start with a few large triangles; split each into smaller ones; push each new corner up or down by a random amount; repeat, with smaller pushes each time. The result looked like real terrain, because real terrain has much the same rough look at every scale. Mathematicians call such shapes <em>fractal</em>, a word Benoit Mandelbrot had coined a few years earlier.</p>
+<p>In 1982 Carpenter, Alain Fournier and Don Fussell published the method, and Carpenter went on to the computer graphics group at Lucasfilm, where fractal terrain was used for a planet in a feature film the same year. In 1984 Lucasfilm's games group showed a flying game for 8-bit Atari computers whose mountains were computed in the same spirit while you flew; it was released in 1985. A 64 KB computer could fly over a world that would never have fit in its memory as data.</p>
+
+<h2>Midpoint displacement</h2>
+<p>The idea is easiest to see in one dimension, a mountain skyline. Start with a straight line between two heights. Take its midpoint, and move it up or down by a random amount. Now there are two lines. Do the same to each, with a random amount half as big. Repeat. After eight rounds there are 256 segments and a convincing ridge.</p>
+
+<figure>
+  <div class="box"><canvas id="mid"></canvas></div>
+  <div class="ctl">
+    <label>rounds <input type="range" id="mr" min="0" max="9" value="3"></label>
+    <label>roughness <input type="range" id="mh" min="30" max="80" value="55"></label>
+    <button type="button" id="mn">new seed</button>
+  </div>
+  <figcaption><b>Figure 10.1.</b> Midpoint displacement in one dimension. Each round halves the spacing and multiplies the size of the random nudge by the roughness. The dots are the points added in the latest round. At 50 the nudge halves each time and the ridge looks natural; higher is jagged, lower is smooth. The random numbers are drawn in the same order every time, so the big shapes stay put as you add rounds.</figcaption>
+</figure>
+
+<p>The ratio by which the nudge shrinks each round decides the character of the terrain. Halving it each time gives the statistics of many real landscapes. A slower shrink makes jagged, young mountains, and a faster one gives rolling hills.</p>
+
+<h2>Diamond-square</h2>
+<p>For a map you need two dimensions, and the common grid version is called <em>diamond-square</em>. Start with a square grid of random heights far apart: Fjällpost begins with a 4 × 4 grid, 512 metres apart. Then, level by level:</p>
+<ol>
+<li><b>Diamond step.</b> The centre of each square gets the average of its four corners, plus a random nudge.</li>
+<li><b>Square step.</b> The middle of each edge gets the average of the four points around it (two corners and two of the new centres, which together form a diamond), plus a nudge.</li>
+</ol>
+<p>Each level halves the spacing and shrinks the nudge. Seven levels take Fjällpost from 512 metres down to every 4-metre cell of a 512 × 512 map. The grid indices wrap at the edges, so the world has no edge: fly off the east side and you come in from the west.</p>
+
+<h2>Making it look like land</h2>
+<p>Raw fractal terrain is spiky everywhere, evenly. Real mountains are not: valleys are flat, and peaks steep. Two steps fix most of that.</p>
+<p><b>Shaping.</b> Squaring the normalised heights flattens the low ground and sharpens the high ground. It is one multiplication per cell.</p>
+<p><b>Thermal erosion.</b> Loose rock does not lie steeper than about 35 degrees. So, many times over, look at each cell and its neighbours: wherever the drop to a neighbour is steeper than the angle of repose, move part of the excess material down to that neighbour. Spikes slump into cones, and cliffs become scree slopes. The total amount of material never changes, which the tests check. Fjällpost runs fifty passes and alternates the direction of the sweep, so slopes do not all lean one way.</p>
+
+<h2>Light in one sweep per row</h2>
+<p>Shadows usually need a ray from every point toward the sun, to see if anything blocks it. If the sun is due west, there is a much cheaper way. The light runs exactly along the rows of the map. Walk each row from west to east, carrying a single number: the height of the shadow line. At each step it sinks by the tangent of the sun's elevation. If the ground rises above it, the ground is lit and lifts the line to its own height. If the ground is below it, the ground is in shadow. That is one pass per row instead of one ray per cell.</p>
+<p>Slopes facing the sun are then shaded brighter by the angle between their surface and the light. Height, slope and shadow are all baked into a single colour per cell, once, when the world is made. The renderer only looks colours up.</p>
+
+<h2>Drawing a height field, a column at a time</h2>
+<p>Fractal landscapes of the 1980s were drawn as polygons, slowly. A different method became famous in the early 1990s, notably in NovaLogic's <em>Comanche</em> (1992): draw the terrain directly from the height map, one screen column at a time, with no polygons at all. Fjällpost uses it.</p>
+<p>For each column of the screen, march away from the camera along that column's line of sight. At each step, read the height under the point from the map, and project it to a screen row with one division, the same projection as everywhere in this book. If that row is higher on the screen than anything drawn in this column so far, fill the column from the old top up to the new row with the cell's colour. Then remember the new top.</p>
+<p>That remembered top, one number per column, is the whole hidden-surface algorithm. Nearer ground drawn first hides farther ground automatically, because farther ground only shows where it rises above it. A column that reaches the top of the screen is finished early. The road in <a href="road.html">Chapter 9</a> uses the same one-number trick for its crests.</p>
+
+<figure>
+  <div class="box"><canvas id="vox"></canvas></div>
+  <div class="ctl">
+    <label>column <input type="range" id="vc" min="0" max="159" value="80"></label>
+    <label><input type="checkbox" id="vall" checked> draw all columns</label>
+  </div>
+  <figcaption><b>Figure 10.2.</b> Left: a small fractal height map seen from above, with the camera's view and the chosen column's line of sight. Right: the view, drawn column by column. The highlighted column shows the steps along its line of sight. A step whose ground rises above everything nearer adds a band; a step that does not is hidden and costs nothing more.</figcaption>
+</figure>
+
+<h3>Mipmaps</h3>
+<p>The steps grow with distance: a step at a kilometre may span several cells of the map. Reading single cells that far away makes distant hills shimmer as you fly. So the map is also kept at half, quarter and eighth resolution, each level the average of the one below, and each step reads the level whose cell size matches the ground it covers. This is a <em>mipmap</em>, a technique Lance Williams described in 1983 for textures. Fjällpost's view 1 colours each pixel by the level it came from.</p>
+
+<h3>Pitch and roll as a shear</h3>
+<p>Column-by-column drawing assumes the screen's columns are vertical in the world. Tilting the nose up or down is easy: move the horizon row. Rolling the plane is not, so it is faked: each column's horizon is shifted up or down in proportion to its distance from the centre, which shears the picture instead of rotating it. Vertical lines stay vertical. That is why games drawn this way kept the nose near level and the bank modest.</p>
+
+<div class="play"><b>FJÄLLPOST</b><span>The panel steps through the generator one stage at a time, and draws a frame slowly from near to far.</span><a class="go" href="../fjallpost/">play ▸</a></div>
+</main>
+<script src="book.js"></script>
+<script>
+(function () {
+  // ---------- figure 10.1: midpoint displacement ----------
+  const mc = document.getElementById('mid'), MW = 640, MH = 220;
+  const mx = figCanvas(mc, MW, MH);
+  let mseed = 3;
+  function drawMid() {
+    const C = figColors(), R = +document.getElementById('mr').value, h = +document.getElementById('mh').value / 100;
+    const n = 512, ys = new Float64Array(n + 1), rnd = figRng(mseed * 7919 + 1);
+    ys[0] = (rnd() - 0.5) * 0.4; ys[n] = (rnd() - 0.5) * 0.4;
+    let step = n, amp = 0.6, lastPts = [];
+    // draw every round's random numbers, so the shape does not change with R
+    for (let r = 0; r < 9; r++) {
+      const half = step / 2, pts = [];
+      for (let i = half; i < n; i += step) { ys[i] = (ys[i - half] + ys[i + half]) / 2 + (rnd() - 0.5) * amp; if (r < R) pts.push(i); }
+      if (r < R) lastPts = pts;
+      if (r >= R) for (let i = half; i < n; i += step) ys[i] = (ys[i - half] + ys[i + half]) / 2;
+      step = half; amp *= h;
+    }
+    mx.fillStyle = C.bg; mx.fillRect(0, 0, MW, MH);
+    const X = i => 10 + i / n * (MW - 20), Y = v => MH / 2 - v * MH * 0.55;
+    mx.beginPath(); mx.moveTo(X(0), MH);
+    for (let i = 0; i <= n; i++) mx.lineTo(X(i), Y(ys[i]));
+    mx.lineTo(X(n), MH); mx.closePath(); mx.fillStyle = C.rule; mx.fill();
+    mx.beginPath(); for (let i = 0; i <= n; i++) i ? mx.lineTo(X(i), Y(ys[i])) : mx.moveTo(X(i), Y(ys[i]));
+    mx.strokeStyle = C.b; mx.lineWidth = 2; mx.stroke(); mx.lineWidth = 1;
+    mx.fillStyle = C.a; for (const i of lastPts) { mx.beginPath(); mx.arc(X(i), Y(ys[i]), lastPts.length > 64 ? 1.5 : 3.5, 0, 7); mx.fill(); }
+    mx.font = '12px ui-monospace, Menlo, monospace'; mx.fillStyle = C.ink;
+    mx.fillText(`${R} rounds, ${2 ** R} segments, nudge × ${h.toFixed(2)} each round`, 10, 18);
+  }
+  document.getElementById('mr').oninput = drawMid;
+  document.getElementById('mh').oninput = drawMid;
+  document.getElementById('mn').onclick = () => { mseed++; drawMid(); };
+  addEventListener('themechange', drawMid);
+  drawMid();
+
+  // ---------- figure 10.2: a height field, column by column ----------
+  const S = 64, hm = new Float64Array(S * S);
+  (function diamondSquare() {
+    const rnd = figRng(1984), at = (x, y) => ((y & (S - 1)) * S + (x & (S - 1)));
+    for (let y = 0; y < S; y += 16) for (let x = 0; x < S; x += 16) hm[at(x, y)] = rnd();
+    let amp = 0.5;
+    for (let st = 16; st > 1; st >>= 1) {
+      const h = st >> 1;
+      for (let y = 0; y < S; y += st) for (let x = 0; x < S; x += st)
+        hm[at(x + h, y + h)] = (hm[at(x, y)] + hm[at(x + st, y)] + hm[at(x, y + st)] + hm[at(x + st, y + st)]) / 4 + (rnd() - 0.5) * amp;
+      for (let y = 0; y < S; y += h) for (let x = ((y / h) % 2 ? 0 : h); x < S; x += st)
+        hm[at(x, y)] = (hm[at(x - h, y)] + hm[at(x + h, y)] + hm[at(x, y - h)] + hm[at(x, y + h)]) / 4 + (rnd() - 0.5) * amp;
+      amp *= 0.5;
+    }
+    let lo = 1e9, hi = -1e9; for (const v of hm) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+    for (let i = 0; i < hm.length; i++) { const t = (hm[i] - lo) / (hi - lo); hm[i] = t * t; }
+  })();
+  const H = (x, y) => hm[((Math.floor(y) & (S - 1)) * S) + (Math.floor(x) & (S - 1))];
+  const vc = document.getElementById('vox'), VW = 640, VH = 260;
+  const vx = figCanvas(vc, VW, VH);
+  const cam = { x: 32, y: 60, h: 0.62, ang: -Math.PI / 2 }, COLS = 160, FOV = 1.0, MAPPX = 240 / S;
+  function colour(C, v) { return v < 0.12 ? C.b : v < 0.45 ? C.c : v < 0.75 ? C.soft : C.ink; }
+  function drawVox() {
+    const C = figColors(), sel = +document.getElementById('vc').value, all = document.getElementById('vall').checked;
+    vx.fillStyle = C.bg; vx.fillRect(0, 0, VW, VH);
+    // the map
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { vx.fillStyle = colour(C, hm[y * S + x]); vx.globalAlpha = 0.25 + 0.75 * hm[y * S + x]; vx.fillRect(x * MAPPX, 10 + y * MAPPX, MAPPX, MAPPX); }
+    vx.globalAlpha = 1;
+    // the view: 400 px wide on the right
+    const ox = 240 + 10, vw = VW - ox - 10, vh = VH - 20, horizon = 10 + vh * 0.35, colw = vw / COLS, F = vh * 0.9;
+    vx.strokeStyle = C.rule; vx.strokeRect(ox + .5, 10.5, vw, vh);
+    const steps = [];
+    for (let c = 0; c < COLS; c++) {
+      const a = cam.ang + (c / (COLS - 1) - 0.5) * FOV, dx = Math.cos(a), dy = Math.sin(a);
+      let top = 10 + vh, z = 1;
+      const isSel = c === sel;
+      while (z < 70) {
+        const px = cam.x + dx * z, py = cam.y + dy * z, h = H(px, py);
+        const row = horizon + (cam.h - h) * F / (z * 0.06);
+        const drawn = row < top;
+        if (drawn && (all || isSel)) { vx.fillStyle = colour(C, h); vx.globalAlpha = Math.max(0.25, 1 - z / 80); vx.fillRect(ox + c * colw, Math.max(10, row), colw + 0.5, top - Math.max(10, row)); vx.globalAlpha = 1; }
+        if (isSel) steps.push([px, py, drawn]);
+        if (drawn) top = row;
+        if (top <= 10) break;
+        z += 0.5 + z * 0.03;
+      }
+    }
+    // the selected column
+    const c = sel;
+    vx.strokeStyle = C.a; vx.lineWidth = 2; vx.strokeRect(ox + c * colw - 1, 10, colw + 2, vh); vx.lineWidth = 1;
+    // the camera's field and the sight line on the map
+    vx.strokeStyle = C.ink; vx.globalAlpha = 0.5;
+    for (const e of [-0.5, 0.5]) { const a = cam.ang + e * FOV; vx.beginPath(); vx.moveTo(cam.x * MAPPX, 10 + cam.y * MAPPX); vx.lineTo((cam.x + Math.cos(a) * 70) * MAPPX, 10 + (cam.y + Math.sin(a) * 70) * MAPPX); vx.stroke(); }
+    vx.globalAlpha = 1;
+    for (const [px, py, drawn] of steps) {
+      const X = ((px % S) + S) % S * MAPPX, Y = 10 + ((py % S) + S) % S * MAPPX;
+      vx.fillStyle = drawn ? C.a : C.faint; vx.beginPath(); vx.arc(X, Y, drawn ? 2.6 : 1.4, 0, 7); vx.fill();
+    }
+    vx.fillStyle = C.e; vx.beginPath(); vx.arc(cam.x * MAPPX, 10 + cam.y * MAPPX, 4, 0, 7); vx.fill();
+    const used = steps.filter(s => s[2]).length;
+    vx.font = '12px ui-monospace, Menlo, monospace'; vx.fillStyle = C.ink;
+    vx.fillText(`column ${sel}: ${steps.length} steps, ${used} drew a band`, ox + 8, 28);
+  }
+  document.getElementById('vc').oninput = drawVox;
+  document.getElementById('vall').onchange = drawVox;
+  addEventListener('themechange', drawVox);
+  drawVox();
+})();
+</script>
+</body>
+</html>

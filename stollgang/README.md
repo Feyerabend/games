@@ -135,6 +135,18 @@ its deaths come on depth 5, where trolls appear, and at the warden. A
 person who backs into corridors, saves draughts and watches the oil does
 better than the bot.
 
+## History
+
+In 1980 two students at UC Santa Cruz wrote a dungeon game for Unix
+terminals in which the dungeon was made anew for every game, drawn in
+letters on an 80 × 24 screen, and death was final. It spread across
+university machines and gave the roguelike its name. Its own level maker
+put rooms in a 3 × 3 grid. The methods used here came later, out of the
+genre's long tail: BSP splitting and cave automata for levels,
+shadowcasting for sight (described around 2001), and Dijkstra maps for
+movement (popularised around 2010). The
+[book](../index.html) at the top of the collection tells the longer story.
+
 ## Files
 
 | file | contents |

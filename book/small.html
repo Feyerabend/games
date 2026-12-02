@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Working small</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<p class="kicker">Chapter 6</p>
+<h1>Working small</h1>
+<p class="dek">Before any particular trick, the 1980s programmer worked with a few general ones: whole numbers instead of decimals, tables instead of formulas, and a steady beat of time. Every game in this book still uses them.</p>
+
+<h2>The budget</h2>
+<p>Take a Commodore 64. Its processor runs about a million cycles a second, and a simple instruction takes two to six of them. The screen is redrawn 50 times a second in Europe, 60 in America. If a game wants to move at the screen's own rate, it has about 20,000 cycles a frame, or roughly 5,000 instructions, for everything: reading the joystick, moving every object, testing collisions, playing music and updating the screen. And it has 64 KB of memory for the program, the graphics, the music and the levels together.</p>
+<p>Processors of the time had no instruction to multiply. A multiplication was a loop of shifts and additions taking a hundred cycles or more, and a division was worse. Floating-point numbers, the decimals that modern code uses without thinking, were handled entirely in software. BASIC used them, which was one reason BASIC was too slow for most games.</p>
+<p>This budget explains most of what follows. The methods in Part II each find a way to spend fewer cycles or fewer bytes, usually by changing what is computed rather than computing it faster.</p>
+
+<h2>Whole numbers with a hidden point</h2>
+<p>If a character should move 0.3 pixels a frame, and the program can only store whole numbers, what then? The answer is <em>fixed point</em>: store the position in smaller units. Count in 1/256 of a pixel, and 0.3 pixels is 77 units. Each frame add 77. To draw, throw away the low 8 bits, which is a shift and costs almost nothing. The position moves smoothly, at the right average speed, and all arithmetic stays in whole numbers.</p>
+
+<figure>
+  <div class="box"><canvas id="fx"></canvas></div>
+  <div class="ctl"><label>speed <input type="range" id="fxv" min="5" max="200" value="77"></label><span id="fxl"></span></div>
+  <figcaption><b>Figure 6.1.</b> Two runners, each told to move at the same speed. The top one stores its position as a whole number of pixels and rounds its speed to a whole pixel, so it either stands still or runs too fast. The middle one counts in 1/256 of a pixel and moves at the right average speed, stepping a whole pixel when the hidden fraction overflows. The bar below them shows the middle runner's hidden fraction filling up. Drag the slider to change the speed.</figcaption>
+</figure>
+
+<p><a href="../taklopp/">Taklopp</a> keeps every position and speed in 1/256 pixel, and its panel shows them in hexadecimal, where the last two digits are the fraction. <a href="../serpentin/">Serpentin</a> scales its roadside sprites by stepping through the source image in 16.16 fixed point: 16 bits of whole number and 16 of fraction.</p>
+<p>Fixed point has a second virtue that matters as much as speed. Whole-number arithmetic is exact and identical on every machine. Two runs with the same input give the same result to the last bit. With floating point that is harder to guarantee, because compilers and processors may round in slightly different ways. This book's games are compiled with a flag that forbids one such difference (<code>-ffp-contract=off</code>, which stops the compiler fusing a multiply and an add into one step with different rounding).</p>
+
+<h2>Tables instead of formulas</h2>
+<p>A sine costs many multiplications to compute. A table of 256 sines costs 256 bytes, and looking one up costs a few cycles. 1980s games were full of such tables: sines and cosines for rotation, squares for multiplication, screen row addresses so that finding a pixel did not need a multiply, and pre-shifted copies of sprites so they could be drawn at any pixel position without shifting each byte as they went.</p>
+<p>The trade is always memory against time. On a machine with 64 KB the programmer had to choose which tables were worth their bytes. Sometimes the best trade was to avoid the formula altogether. <a href="lines.html">Chapter 7</a> shows how a spaceship can be turned without any sine at all.</p>
+
+<h2>Compute, don't store</h2>
+<p>The opposite trade is just as important: when memory is short and the processor has spare time, regenerate data instead of keeping it. A random-number generator started from the same <em>seed</em> always produces the same sequence. So a level, a planet or a galaxy can be stored as a single number and rebuilt whenever it is needed. Elite's 2,048 planets took no more space than their generator. All six games in this book build their worlds this way: a dungeon from a mine number, a track from a road number, a landscape from a world number, a street from a street number.</p>
+<p>The generator has to be tiny and fast. These games use <em>xorshift</em>, which mixes a 32-bit number by shifting it and combining it with itself three times:</p>
+<pre><code>x ^= x &lt;&lt; 13;
+x ^= x &gt;&gt; 17;
+x ^= x &lt;&lt; 5;      /* x is the next random number */</code></pre>
+<p>It is not good enough for cryptography, but for games it is plenty, and it costs a handful of cycles.</p>
+
+<h2>A steady beat of time</h2>
+<p>A game is a loop: read input, update the world, draw. On a 1980s machine the loop was tied to the screen. The game waited for the television to finish a picture, then did one update and one draw. Every frame was the same length, so a speed of "two pixels a frame" was the same on every machine of that model. On a European machine at 50 Hz the game simply ran a little slower than on an American one at 60.</p>
+<p>Modern screens run at 60, 120 or 144 Hz, and a browser may skip frames when busy. A game that moves "two pixels a frame" would run at different speeds on different screens. The common fix is to multiply every speed by the time since the last frame. That works for simple motion but makes the physics depend on the frame rate: a jump can come out slightly higher on one machine than another, and a replay will not replay.</p>
+<p>The games here use the other fix, the <em>fixed timestep</em>. The simulation always advances in equal ticks: 60 a second in Taklopp, 120 in Serpentin and Fjällpost. The real time between screen frames is added to an <em>accumulator</em>, and the game runs as many whole ticks as fit, keeping the remainder for next time. Drawing then places each object between its last two tick positions, in proportion to the remainder, so motion stays smooth on any screen.</p>
+
+<figure>
+  <div class="box"><canvas id="ts"></canvas></div>
+  <div class="ctl"><label>screen rate <input type="range" id="tsr" min="30" max="144" value="75"></label><span id="tsl"></span><button type="button" id="tsj">add a hiccup</button></div>
+  <figcaption><b>Figure 6.2.</b> The fixed timestep. Top row: screen frames, arriving at whatever rate the display runs, with an occasional hiccup. Middle row: simulation ticks at exactly 60 a second. Each frame runs the ticks that have come due (lines) and draws between the last two. Bottom: the accumulator, the time owed to the simulation, which never reaches a full tick after a frame.</figcaption>
+</figure>
+
+<p>With a fixed timestep the simulation is a pure function: the same state and the same input give the same next state, always. That makes two features almost free. A <em>ghost</em> or a replay is just the list of inputs, one per tick: Serpentin stores a lap as one byte a tick. A <em>proof</em> is a search over inputs: Taklopp's level generator plays each street with the real physics before you see it.</p>
+
+<h2>No library between you and the pixels</h2>
+<p>The 1980s programmer had no graphics library. The screen was memory, and drawing was writing bytes. The games in this book reproduce that on purpose. They are written in C without even the standard library (<code>-ffreestanding -nostdlib</code>): no <code>printf</code>, no <code>malloc</code>, no <code>sin</code> unless the game writes its own. Each game draws into a block of memory, an array of pixels, and the web page does nothing but copy that block to the screen once a frame. The panels beside each game show the cost of each frame in tiles, rows, pixels or samples, because when you draw every pixel yourself, you can count them.</p>
+
+<div class="aside"><h4>Try it</h4>
+<p>Press <kbd>.</kbd> in <a href="../taklopp/">Taklopp</a> to step one tick at a time and watch the sub-pixel position in the panel change by the same amount each tick. Its <a href="../taklopp/">proof replay</a> (<kbd>Shift-D</kbd>) is a list of keys found by a search, replayed through exactly the same physics.</p></div>
+</main>
+<script src="book.js"></script>
+<script>
+(function () {
+  // ---- figure 6.1: integer, fixed point and the hidden fraction ----
+  const cv = document.getElementById('fx'), W = 640, H = 200;
+  const ctx = figCanvas(cv, W, H);
+  let f = 0, sub = 0, ip = 0, acc = 0, last = 0;
+  function draw() {
+    const C = figColors(), v = +document.getElementById('fxv').value;
+    document.getElementById('fxl').textContent = `${v}/256 = ${(v / 256).toFixed(3)} px per frame; rounded: ${Math.round(v / 256)} px`;
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+    const scale = 6, lanes = [34, 98];
+    ctx.font = '12px ui-monospace, Menlo, monospace'; ctx.fillStyle = C.soft;
+    ctx.fillText('whole pixels', 10, 18); ctx.fillText('1/256 pixel (fixed point)', 10, 82); ctx.fillText('hidden fraction (low 8 bits)', 10, 146);
+    // pixel grid
+    ctx.strokeStyle = C.rule; ctx.lineWidth = 1;
+    for (let x = 10; x < W - 10; x += scale) for (const y of lanes) { ctx.beginPath(); ctx.moveTo(x + .5, y + 30); ctx.lineTo(x + .5, y + 34); ctx.stroke(); }
+    const span = Math.floor((W - 40) / scale);
+    const a = ((ip % span) + span) % span, b = ((sub >> 8) % span + span) % span;
+    ctx.fillStyle = C.a; ctx.fillRect(10 + a * scale, lanes[0] + 6, scale * 3, 24);
+    ctx.fillStyle = C.b; ctx.fillRect(10 + b * scale, lanes[1] + 6, scale * 3, 24);
+    // fraction bar
+    ctx.strokeStyle = C.faint; ctx.strokeRect(10.5, 156.5, W - 21, 22);
+    ctx.fillStyle = C.e; ctx.fillRect(11, 157, (W - 22) * ((sub & 255) / 256), 21);
+    ctx.fillStyle = C.ink; ctx.fillText(`${sub & 255} / 256`, W - 80, 146);
+  }
+  function step(t) {
+    if (!last) last = t;
+    acc += Math.min(0.1, (t - last) / 1000); last = t;
+    const v = +document.getElementById('fxv').value;
+    while (acc >= 1 / 30) { acc -= 1 / 30; sub += v; ip += Math.round(v / 256); f++; }
+    draw(); requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+
+  // ---- figure 6.2: the fixed timestep ----
+  const tv = document.getElementById('ts'), TW = 640, TH = 240;
+  const tc = figCanvas(tv, TW, TH);
+  let hiccup = -1;
+  document.getElementById('tsj').onclick = () => { hiccup = 4; draw2(); };
+  function draw2() {
+    const C = figColors(), rate = +document.getElementById('tsr').value;
+    document.getElementById('tsl').textContent = rate + ' Hz';
+    tc.fillStyle = C.bg; tc.fillRect(0, 0, TW, TH);
+    const ms = 220, px = (TW - 40) / ms, x0 = 20;   // show 220 ms
+    tc.font = '12px ui-monospace, Menlo, monospace';
+    tc.fillStyle = C.soft;
+    tc.fillText('screen frames', x0, 18); tc.fillText('ticks, 60 a second', x0, 130); tc.fillText('accumulator', x0, 152);
+    // frames, with an optional hiccup
+    const frames = []; let t = 0, k = 0;
+    while (t < ms) { frames.push(t); t += (k === hiccup ? 3.2 : 1) * 1000 / rate; k++; }
+    const tick = 1000 / 60;
+    let accum = 0, prev = 0, ticks = 0, accPts = [];
+    tc.strokeStyle = C.faint;
+    for (let i = 0; i < frames.length; i++) {
+      const fx = x0 + frames[i] * px;
+      accum += frames[i] - prev; prev = frames[i];
+      accPts.push([fx, accum]);
+      while (accum >= tick) {
+        accum -= tick; ticks++;
+        const tx = x0 + ticks * tick * px;
+        tc.strokeStyle = C.rule; tc.beginPath(); tc.moveTo(fx, 40); tc.lineTo(tx, 96); tc.stroke();
+      }
+      accPts.push([fx, accum]);
+      tc.fillStyle = C.a; tc.fillRect(fx - 2, 26, 4, 18);
+    }
+    for (let i = 1; x0 + i * tick * px < TW - 10; i++) { tc.fillStyle = C.b; tc.fillRect(x0 + i * tick * px - 2, 96, 4, 18); }
+    // accumulator line
+    const base = 228, sc = 30 / tick;
+    tc.strokeStyle = C.rule; tc.beginPath(); tc.moveTo(x0, base - tick * sc); tc.lineTo(TW - 10, base - tick * sc); tc.stroke();
+    tc.fillStyle = C.faint; tc.fillText('one tick', TW - 70, base - tick * sc - 4);
+    tc.strokeStyle = C.e; tc.lineWidth = 2; tc.beginPath();
+    accPts.forEach(([x, a], i) => { const y = base - Math.min(a, tick * 1.9) * sc; i ? tc.lineTo(x, y) : tc.moveTo(x, y); });
+    tc.stroke(); tc.lineWidth = 1;
+  }
+  document.getElementById('tsr').oninput = draw2;
+  addEventListener('themechange', draw2);
+  draw2();
+})();
+</script>
+</body>
+</html>

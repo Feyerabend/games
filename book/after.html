@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>After: 1990 to now</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<p class="kicker">Chapter 5</p>
+<h1>After: 1990 to now</h1>
+<p class="dek">In the 1990s polygons and fast processors swept away the need for most 1980s tricks. Twenty years later many of them came back, this time by choice.</p>
+
+<h2>The last tricks and the first polygons</h2>
+<p>The early 1990s were a peak for the methods of the previous decade, now running on 16-bit machines. Consoles such as Nintendo's Super Famicom (1990) had several scrolling tile layers, and a mode that could rotate and scale one of them in hardware, used for racing games seen from above and behind. Amiga games and demos pushed the 2D hardware to its limit.</p>
+<p>At the same time the PC grew fast enough to compute 3D views in software, if the programmer was clever. In 1992 id Software's <em>Wolfenstein 3D</em> drew a maze of walls by casting one ray per screen column, the same column-at-a-time idea as the height-field landscapes of NovaLogic's <em>Comanche</em>, released that year (<a href="fractals.html">Chapter 10</a>). In 1993 <em>Doom</em> used binary space partitioning — the same splitting that builds rooms in <a href="dungeons.html">Chapter 8</a> — to sort its walls front to back. Both still drew every pixel in software, the way this book's games do.</p>
+<p>Then came hardware for 3D. Sony's PlayStation (1994 in Japan) and Nintendo 64 (1996) drew textured triangles in dedicated chips, and from 1996 graphics cards brought the same to PCs. Within a few years the polygon was the basic unit of almost every game. The skills of the 1980s, such as fitting a game in 64 KB, timing code to the cycle or faking 3D with rows and columns, were no longer needed for most work.</p>
+
+<h2>The network</h2>
+<p>The World Wide Web, created at CERN in 1991, and the cheap modem changed how games travelled. <em>Shareware</em> let people copy the first part of a game freely and pay for the rest. That was how Doom spread, and by then it was legal and deliberate, where a decade earlier copying had been piracy. Online play spread from university networks to homes. The demoscene moved to the PC and onto the internet, and its parties grew into festivals.</p>
+<p>Code and knowledge travelled faster than ever. Techniques that had been passed between friends or read in magazines were now written up and shared on websites, and later in open source. The two roguelike methods in <a href="dungeons.html">Chapter 8</a>, recursive shadowcasting (described around 2001) and Dijkstra maps (popularised around 2010), come from that later community. Neither was known in 1980.</p>
+
+<h2>The return</h2>
+<p>From the mid-2000s small studios and single developers could again make and sell a game by themselves. Download stores such as Steam (2003) and the consoles' own stores, and later phones, took away the need for a publisher and a box in a shop. The economics of the bedroom coder came back, and with them a taste for the forms of the 1980s.</p>
+<p>The return was not nostalgia alone. Several of the decade's methods turned out to be the right answer for a small team.</p>
+<ul>
+<li><b>Procedural generation.</b> A world made from a seed costs a small team little to make and can be played many times. <em>Spelunky</em> (2008) brought the roguelike's generated levels to the platform game. <em>Minecraft</em> (2009, Sweden) generated an endless landscape. <em>No Man's Sky</em> (2016) unfolded a galaxy from a seed, as Elite had in 1984. A whole family of <em>roguelites</em> followed.</li>
+<li><b>Pixel art and deliberate limits.</b> Low resolution and small palettes became a style rather than a necessity, and some games imposed the old limits on themselves to keep their look honest. <em>Fantasy consoles</em> such as PICO-8 (2015) invented machines that never existed, with tight limits on memory and colours, because the limits make small games easier to finish.</li>
+<li><b>Game feel.</b> The small forgiving rules of 1980s platform games were studied, named and written up. Examples are <em>coyote time</em>, a short grace period for jumping after leaving a ledge, and the <em>jump buffer</em>, which remembers a jump pressed a little too early. Developers of games such as <em>Celeste</em> (2018) have explained in public how such rules work (<a href="tiles.html">Chapter 11</a>).</li>
+<li><b>Determinism.</b> Fixed timesteps and integer physics, which the 1980s used because there was nothing else, are now used on purpose for replays, online play and speedrunning (<a href="small.html">Chapter 6</a>).</li>
+</ul>
+
+<h2>Keeping the past playable</h2>
+<p>The machines of the 1980s are dying: capacitors dry out, tapes demagnetise and disks lose their bits. Their software survives mostly through <em>emulation</em>, programs that imitate the old hardware in detail. Projects such as MAME, begun in 1997 to preserve arcade machines, and the Internet Archive's software collections, which run old programs in a web browser, have made much of the decade playable again. Some countries now treat the demoscene as part of their living cultural heritage, beginning with Finland in 2020.</p>
+<p>This book's games take a different route to the same end. They are not emulated old programs but new programs written as if under the old limits. They are written in C, a language from the early 1970s still in wide use, and compiled to <em>WebAssembly</em>, a compact machine code for web browsers that the major browsers have supported since 2017. In a sense WebAssembly is a small, well-defined machine of the kind the 1980s programmer would recognise: a block of memory and a stream of instructions, with nothing in between. The game writes pixels into memory, and the page copies them to the screen.</p>
+
+<h2>What lasts</h2>
+<p>Looking back, the hardware of the 1980s matters less than the habits of mind it forced. A few of them:</p>
+<ol>
+<li>Compute instead of store: a seed and a rule instead of a map.</li>
+<li>Draw only what changed: a new column of tiles, a new row of road.</li>
+<li>Let the order of drawing do the work: back to front, near to far.</li>
+<li>Use whole numbers, and a fixed beat of time, so that the same input always gives the same result.</li>
+<li>Fake what you cannot afford, and fake it consistently, so the player believes it.</li>
+</ol>
+<p>Part II takes these one at a time.</p>
+</main>
+<script src="book.js"></script>
+</body>
+</html>

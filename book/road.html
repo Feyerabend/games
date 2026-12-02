@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The road, row by row</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<p class="kicker">Chapter 9 · Serpentin</p>
+<h1>The road, row by row</h1>
+<p class="dek">Arcade racers of the 1980s showed a road winding over hills toward the horizon, with no polygons and almost no 3D maths. The road is a stack of rows, and a bend is a running sum.</p>
+
+<h2>A road is a stack of stripes</h2>
+<p>Seen from a car, a straight flat road is a triangle narrowing to the horizon. Each screen row below the horizon shows a slice of road at one distance: the lower the row, the nearer the slice and the wider it is. If you know the distance for each row, you know everything: how wide to draw the road, and which colour of stripe falls there, so that the stripes rush toward you at the car's speed.</p>
+<p>Arcade games from 1982 onward drew exactly that, row by row, often with help from hardware that could shift each row sideways and choose its colours as the picture was drawn. No triangle, no polygon, no depth sorting: just a loop over rows from the bottom of the screen to the horizon.</p>
+
+<h2>One division per segment</h2>
+<p>Serpentin uses the version that most later hobby versions use. Instead of computing a distance for each row, the road is cut into <em>segments</em> of equal length, 4 metres each, and only the boundaries between segments are projected. A boundary at distance <i>z</i>, sideways offset <i>x</i> and height <i>y</i> relative to the camera lands on the screen at</p>
+<pre><code>screen x = W/2 + x · F / z
+screen y = horizon − y · F / z
+road half-width on screen = w · F / z</code></pre>
+<p>That is one division per segment, shared by all three. Between two projected boundaries the road is filled as horizontal runs: grass, kerb, tarmac, kerb, grass. Every few segments the shades alternate, and those are the stripes. Near segments cover many rows. Far ones cover one row or none, and can be skipped.</p>
+
+<figure>
+  <div class="box"><canvas id="road"></canvas></div>
+  <div class="ctl">
+    <label>bend <input type="range" id="rc" min="-30" max="30" value="12"></label>
+    <label>hill <input type="range" id="rh" min="-40" max="40" value="22"></label>
+    <label><input type="checkbox" id="rseg"> colour segments</label>
+    <label><input type="checkbox" id="rhid"> show hidden</label>
+  </div>
+  <figcaption><b>Figure 9.1.</b> A road drawn segment by segment, with no polygons. The bend slider sets how much each segment turns, and the hill slider adds a crest ahead. <em>Colour segments</em> gives each segment its own colour, so you can see near segments taking many rows and far ones a single row. <em>Show hidden</em> outlines the segments that a single number, the highest row drawn so far, rejected because they lie behind the crest.</figcaption>
+</figure>
+
+<h2>Bends from two running sums</h2>
+<p>A segment knows only one thing about its shape: how much the road turns across it. To draw a bend, walk outward from the camera, keeping two running totals. The <em>heading</em> grows by each segment's turn; the sideways <em>offset</em> grows by the heading:</p>
+<pre><code>dx = 0; x = 0
+for each segment, near to far:
+    dx += segment.turn
+    x  += dx
+    project the boundary at (x, z)</code></pre>
+<p>Summing twice turns a constant turn into a parabola, which is close enough to a circle for anything seen at a shallow angle. It is a small-angle approximation, like the ship rotation in <a href="lines.html">Chapter 7</a>. Seen from far off, a hairpin comes out a little wrong, as it did in the arcade, and nobody minds.</p>
+<p>The background works the other way round. Mountains and clouds are infinitely far away, so the car's movement does not shift them, only its heading. They scroll sideways as the road turns, one pixel per 1/<i>F</i> of a radian, and repeat after a full circle.</p>
+
+<h2>Hills, and a depth buffer of one number</h2>
+<p>Hills add a height to each boundary, and with it a problem: a crest hides the road behind it. In general hiding things needs sorting or a depth buffer per pixel. Here one number does it. Draw the road from the nearest segment outward, and remember <code>maxy</code>, the highest screen row covered so far. A farther segment whose top edge is still below <code>maxy</code> is behind the brow, so skip it. A segment that reaches above <code>maxy</code> is drawn only from <code>maxy</code> up. Because the road is drawn near to far, every pixel is drawn once at most.</p>
+<p>Trees, signs and other cars are drawn afterwards, from far to near, each scaled by <i>F</i>/<i>z</i> (in fixed point, <a href="small.html">Chapter 6</a>). Each is clipped at the <code>maxy</code> value that applied where it stands, so a car ahead sinks behind a crest and comes back up on the other side.</p>
+
+<h2>The car in the road's own frame</h2>
+<p>Since the world is drawn relative to the road, it is natural to simulate the car in the road's terms too. Serpentin keeps the car as its distance along the road <i>s</i>, its distance to the right of the centre line <i>x</i>, and the angle φ between its path and the road:</p>
+<pre><code>ds/dt = v · cos φ / (1 − κ x)     the inside of a bend is shorter
+dφ/dt = ω − κ · ds/dt             the road turns under the car
+dx/dt = v · sin φ</code></pre>
+<p>Here κ is the road's curvature and ω is how fast the car itself turns. Nothing pushes the car outward in a bend. The road turns under the car, and unless the tyres turn the car to match, it drifts to the outside on its own. That is what a bend feels like, and it comes out of the geometry for free. When the tyres cannot give enough sideways grip, the car slides. When a crest curves away faster than gravity can pull the car down, the car leaves the road and flies until the road comes back up to meet it.</p>
+
+<h2>Laps as bytes</h2>
+<p>With the physics at a fixed 120 ticks a second (<a href="small.html">Chapter 6</a>), a lap is a starting state and one byte per tick: the four keys, one bit each. Playing the bytes back through the same code drives the same lap to the last bit. That is how Serpentin's ghost works, and a 70-second lap fits in about 9 KB. Ghost cars are an idea from the 1990s, but the method is pure 1980s: store the inputs, not the result.</p>
+
+<div class="play"><b>SERPENTIN</b><span>Views in the game colour the segments, mark what the hills hide and paint the rivals' speed plan on the road.</span><a class="go" href="../serpentin/">play ▸</a></div>
+</main>
+<script src="book.js"></script>
+<script>
+(function () {
+  const cv = document.getElementById('road'), W = 640, H = 300;
+  const ctx = figCanvas(cv, W, H);
+  const SEG = 2, N = 320, F = 300, HOR = 110, CAMH = 2.4, ROADW = 2.4;
+  let pos = 0, last = 0;
+  function frame(t) {
+    const dt = last ? Math.min(0.05, (t - last) / 1000) : 0; last = t;
+    pos += dt * 22;
+    draw();
+    requestAnimationFrame(frame);
+  }
+  function draw() {
+    const C = figColors();
+    const bend = +document.getElementById('rc').value / 2500, hill = +document.getElementById('rh').value / 10;
+    const segCol = document.getElementById('rseg').checked, showHid = document.getElementById('rhid').checked;
+    // sky
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+    // distant hills: move only with heading (fixed here)
+    ctx.fillStyle = C.rule;
+    ctx.beginPath(); ctx.moveTo(0, HOR);
+    for (let x = 0; x <= W; x += 8) ctx.lineTo(x, HOR - 18 - 14 * Math.sin(x / 60) - 8 * Math.sin(x / 23));
+    ctx.lineTo(W, HOR); ctx.fill();
+    const first = Math.floor(pos / SEG), frac = pos / SEG - first;
+    let dx = 0, x = 0, maxy = H, prev = null, hidden = [];
+    const height = k => hill * 2.2 * Math.sin(k * SEG / 70);   // rolling hills, one every ~440 m
+    const camY = height(pos / SEG) + CAMH;
+    for (let i = 0; i < N; i++) {
+      const k = first + i, z = (i - frac) * SEG + 0.5;
+      dx += bend; x += dx * SEG;
+      if (z <= 0.3) { continue; }
+      const y = height(k) - camY;
+      const sx = W / 2 - x * F / z, sy = HOR - y * F / z, sw = ROADW * F / z;
+      const cur = { sx, sy, sw, k };
+      if (prev) {
+        const top = Math.max(sy, 0), bot = Math.min(prev.sy, maxy);
+        if (sy < maxy && bot > top) {
+          const shade = Math.floor(k / 3) % 2;
+          const segc = [C.a, C.b, C.c, C.d, C.e][((k % 5) + 5) % 5];
+          for (let r = Math.floor(bot) - 1; r >= Math.ceil(top) - 1; r--) {
+            const tt = (prev.sy - r) / (prev.sy - sy || 1);
+            const cx = prev.sx + (sx - prev.sx) * tt, w = prev.sw + (sw - prev.sw) * tt;
+            ctx.fillStyle = shade ? C.c : C.rule; ctx.globalAlpha = shade ? 0.35 : 0.8; ctx.fillRect(0, r, W, 1); ctx.globalAlpha = 1;
+            ctx.fillStyle = segCol ? segc : (shade ? C.faint : C.soft);
+            ctx.fillRect(cx - w * 1.12, r, w * 2.24, 1);
+            ctx.fillStyle = segCol ? segc : (shade ? C.soft : C.faint);
+            if (segCol) ctx.globalAlpha = 0.7;
+            ctx.fillRect(cx - w, r, w * 2, 1);
+            ctx.globalAlpha = 1;
+            if (!segCol && shade) { ctx.fillStyle = C.bg; ctx.fillRect(cx - w * 0.03, r, w * 0.06, 1); }
+          }
+          maxy = Math.min(maxy, Math.max(top, sy));
+        } else if (sy >= maxy) hidden.push([prev, cur]);
+      }
+      prev = cur;
+    }
+    if (showHid) {
+      ctx.strokeStyle = C.a; ctx.lineWidth = 1;
+      for (const [p, c] of hidden) {
+        ctx.beginPath(); ctx.moveTo(p.sx - p.sw, p.sy); ctx.lineTo(c.sx - c.sw, c.sy); ctx.lineTo(c.sx + c.sw, c.sy); ctx.lineTo(p.sx + p.sw, p.sy); ctx.closePath(); ctx.stroke();
+      }
+      ctx.strokeStyle = C.e; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(0, maxy + .5); ctx.lineTo(W, maxy + .5); ctx.stroke(); ctx.setLineDash([]);
+    }
+    ctx.font = '12px ui-monospace, Menlo, monospace'; ctx.fillStyle = C.ink;
+    ctx.fillText(`segments ${N}, hidden behind the crest ${hidden.length}`, 10, 18);
+    if (showHid) ctx.fillText('maxy', 10, maxy - 4);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

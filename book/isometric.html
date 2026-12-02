@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The tilted view and the living city</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<p class="kicker">Chapter 12 · Kvarter</p>
+<h1>The tilted view and the living city</h1>
+<p class="dek">Turn the map 45 degrees and squash it, and you see three sides of the world at once, with no 3D maths. Fill it with rules, and it lives.</p>
+
+<h2>The 2:1 diamond</h2>
+<p>In 1982 arcade games began to show their playfields at a diagonal, as if seen from above and to one side. Each square of the map becomes a diamond twice as wide as it is tall, and objects are drawn with their tops and two sides visible. This is called the <em>isometric</em> view, after the technical drawing style it resembles. It is not true isometric projection, which uses 30-degree angles, but a 2:1 slope, because a line that steps two pixels across for each pixel down looks clean on a pixel grid with no jagged steps.</p>
+<p>The maths is two lines. A map tile at (<i>i</i>, <i>j</i>) with height <i>h</i> lands on the screen at</p>
+<pre><code>screen x = 16 · (i − j)
+screen y =  8 · (i + j) − 6 · h</code></pre>
+<p>That is all. There is no perspective, no division and no rotation matrix. Things far away are not smaller, which is wrong in principle but means every tile and building can be drawn once and reused anywhere. Rotating the view by a quarter turn only changes which map tile is read for each position; the drawing code never knows.</p>
+
+<h2>The painter's algorithm</h2>
+<p>Tall things in front must hide things behind. In this view, "behind" has a simple meaning: a smaller <i>i</i> + <i>j</i>. So draw the map one diagonal at a time, <i>i</i> + <i>j</i> = 0, 1, 2, and so on, from the back of the view to the front. Whatever is drawn later covers what came before, the way a painter puts the background on the canvas first. No depth buffer is needed and nothing is sorted, because the order of the loop is the sort.</p>
+
+<figure>
+  <div class="box"><canvas id="iso"></canvas></div>
+  <div class="ctl">
+    <label>paint up to <input type="range" id="ik" min="0" max="64" value="64"></label>
+    <button type="button" id="ip">▶ watch the painter</button>
+    <label><input type="checkbox" id="iid"> ID buffer</label>
+  </div>
+  <figcaption><b>Figure 12.1.</b> A small block of the city painted in diagonal order, back to front. The highlighted tile is the one being painted. Each tower simply covers the tiles drawn before it. Tick <em>ID buffer</em> to see the second picture the painter writes at the same time: each pixel coloured by the number of the tile that drew it. Hover or tap the picture: the tile under the pointer is found by reading that number back.</figcaption>
+</figure>
+
+<h3>Picking by reading a number</h3>
+<p>Which tile is under the mouse? Working backward from screen to map is hard: a tall building covers tiles behind it, so the answer depends on every height along the way. The simple, exact answer is the <em>ID buffer</em>. Whenever the renderer writes a pixel to the screen, it also writes the number of the tile that drew it into a second buffer of the same size. Because of the painter's order, the last number written is the visible one. The mouse then reads one number. Kvarter's overlay 7 shows this buffer.</p>
+
+<h3>Spans, not triangles</h3>
+<p>Kvarter draws its world with a software rasterizer, as in the rest of this book, but almost never needs a general triangle. A diamond is a stack of horizontal runs, two pixels wider on each row until the middle and then narrower. A wall below a diamond's edge is a row of vertical runs whose tops step down one pixel every two columns. Both are filled exactly with nothing but additions. Only roofs and trees need real triangles.</p>
+
+<h2>A city as rules</h2>
+<p>In 1989 <em>SimCity</em>, designed by Will Wright, made a game out of a simulation. You marked land as residential, commercial or industrial, built roads and power, and the city grew or failed according to rules you could only partly see. There was no goal and no ending. Kvarter does the same on a small scale, and every rule is one of a few simple, general algorithms.</p>
+
+<h3>Power by flood fill</h3>
+<p>Power spreads from each plant through roads, lines and zones, like paint poured into connected cells: a <em>flood fill</em>. A connected network shares its plants' capacity, handed out in the order the flood reaches tiles, so when it runs short the far end goes dark first.</p>
+
+<h3>Commuting by breadth-first search</h3>
+<p>Each workplace starts a <em>breadth-first search</em> along the roads, numbering every road tile with its distance, the same distance map that the monsters walk in <a href="dungeons.html">Chapter 8</a>. Every home's trips then run downhill on those numbers, and each road tile counts what passes. Busy roads emerge without a single car being simulated. The cars you see are only for show.</p>
+
+<h3>Pollution as heat</h3>
+<p>Pollution spreads the way heat spreads through a metal plate. Each month every cell becomes a weighted average of itself and its four neighbours, a little of it decays, and trees, parks and water soak some up. This is <em>diffusion</em>, one of the oldest equations in physics, here as one line of arithmetic per cell.</p>
+
+<figure>
+  <div class="box"><canvas id="diff"></canvas></div>
+  <div class="ctl">
+    <span>click to place a factory, shift-click a park</span>
+    <button type="button" id="dc">clear</button>
+  </div>
+  <figcaption><b>Figure 12.2.</b> Diffusion. Each step, every cell takes the average of itself and its four neighbours, loses a little, and parks (green) absorb more. Factories (dark squares) add pollution each step. Within moments a stable cloud forms around each one, shaped by the parks nearby.</figcaption>
+</figure>
+
+<h3>Growth from many small choices</h3>
+<p>Land value rises with height, water and green, and falls with pollution. Demand for homes follows jobs, and demand for shops and industry follows residents. Each zone tile with power and a road weighs demand, value, pollution and its commute, and grows or declines by one level. None of these rules knows about the others, yet together they make neighbourhoods, traffic jams and slums. That this kind of behaviour, called <em>emergence</em>, could come out of a few hundred lines of code was one of the decade's real discoveries.</p>
+
+<div class="play"><b>KVARTER</b><span>The panel replays the drawing order and lays power, pollution, value, traffic and commute over the map.</span><a class="go" href="../kvarter/">play ▸</a></div>
+</main>
+<script src="book.js"></script>
+<script>
+(function () {
+  // ---------- figure 12.1: the painter ----------
+  const N = 8, cv = document.getElementById('iso'), W = 640, H = 345;
+  const ctx = figCanvas(cv, W, H);
+  const rnd = figRng(1989), hts = [];
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) hts.push(rnd() < 0.35 ? 1 + Math.floor(rnd() * 5) : 0);
+  const TW = 56, TH = 28, LH = 20, OX = W / 2, OY = 112;
+  const order = []; for (let d = 0; d <= 2 * (N - 1); d++) for (let i = 0; i < N; i++) { const j = d - i; if (j >= 0 && j < N) order.push([i, j]); }
+  const ids = document.createElement('canvas'); ids.width = W; ids.height = H;
+  const ix = ids.getContext('2d', { willReadFrequently: true });
+  let hover = -1, playing = false;
+  function poly(c, pts, fill) { c.beginPath(); pts.forEach(([x, y], k) => k ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fillStyle = fill; c.fill(); }
+  function tile(c, i, j, h, cols, idMode) {
+    const x = OX + (i - j) * TW / 2, y = OY + (i + j) * TH / 2, top = y - h * LH;
+    const T = [[x, top], [x + TW / 2, top + TH / 2], [x, top + TH], [x - TW / 2, top + TH / 2]];
+    if (h > 0) {
+      poly(c, [[x - TW / 2, top + TH / 2], [x, top + TH], [x, y + TH], [x - TW / 2, y + TH / 2]], cols[1]);
+      poly(c, [[x, top + TH], [x + TW / 2, top + TH / 2], [x + TW / 2, y + TH / 2], [x, y + TH]], cols[2]);
+    }
+    poly(c, T, cols[0]);
+    if (!idMode) { c.strokeStyle = cols[3]; c.lineWidth = 0.6; c.beginPath(); T.forEach(([a, b], k) => k ? c.lineTo(a, b) : c.moveTo(a, b)); c.closePath(); c.stroke(); }
+  }
+  function draw() {
+    const C = figColors(), k = +document.getElementById('ik').value, idv = document.getElementById('iid').checked;
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+    ix.clearRect(0, 0, W, H);
+    for (let n = 0; n < Math.min(k, order.length); n++) {
+      const [i, j] = order[n], h = hts[j * N + i], id = j * N + i;
+      const hl = n === k - 1 && k < order.length;
+      const base = h ? [C.soft, C.rule, C.faint, C.bg] : [C.rule, C.rule, C.rule, C.faint];
+      const cols = hl ? [C.a, C.a, C.a, C.ink] : (id === hover ? [C.e, base[1], base[2], C.ink] : base);
+      if (!idv) tile(ctx, i, j, h, cols, false);
+      const idc = `rgb(${id + 1},0,0)`;
+      tile(ix, i, j, h, [idc, idc, idc], true);
+      if (idv) { const hue = (id * 47) % 360; const cc = `hsl(${hue} 55% 55%)`; tile(ctx, i, j, h, [cc, cc, cc], true); }
+    }
+    ctx.font = '12px ui-monospace, Menlo, monospace'; ctx.fillStyle = C.ink;
+    ctx.fillText(`${Math.min(k, order.length)} of ${order.length} tiles painted` + (hover >= 0 ? `   under the pointer: tile (${hover % N}, ${Math.floor(hover / N)})` : ''), 10, 18);
+  }
+  cv.addEventListener('pointermove', e => {
+    const r = cv.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / r.width * W), y = Math.floor((e.clientY - r.top) / r.height * H);
+    const px = ix.getImageData(x * (ids.width / W), y * (ids.height / H), 1, 1).data;
+    const id = px[3] > 200 ? px[0] - 1 : -1;
+    if (id !== hover) { hover = id; draw(); }
+  });
+  cv.addEventListener('pointerleave', () => { hover = -1; draw(); });
+  document.getElementById('ik').oninput = draw;
+  document.getElementById('iid').onchange = draw;
+  document.getElementById('ip').onclick = () => {
+    if (playing) return; playing = true; const s = document.getElementById('ik'); s.value = 0;
+    const tick = () => { s.value = +s.value + 1; draw(); if (+s.value < order.length) setTimeout(tick, 90); else playing = false; };
+    tick();
+  };
+  addEventListener('themechange', draw);
+  draw();
+
+  // ---------- figure 12.2: diffusion ----------
+  const GW = 64, GH = 30, CS = 10, dc = document.getElementById('diff');
+  const dx = figCanvas(dc, GW * CS, GH * CS);
+  let P = new Float32Array(GW * GH), Q = new Float32Array(GW * GH);
+  const kind = new Uint8Array(GW * GH);   // 1 factory, 2 park
+  function reset() { P.fill(0); kind.fill(0); kind[12 * GW + 16] = 1; kind[18 * GW + 44] = 1; for (let y = 8; y < 16; y++) for (let x = 24; x < 30; x++) kind[y * GW + x] = 2; }
+  reset();
+  dc.addEventListener('click', e => {
+    const r = dc.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / r.width * GW), y = Math.floor((e.clientY - r.top) / r.height * GH);
+    const i = y * GW + x;
+    if (e.shiftKey) { for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const u = x + a, v = y + b; if (u >= 0 && v >= 0 && u < GW && v < GH) kind[v * GW + u] = 2; } }
+    else kind[i] = kind[i] === 1 ? 0 : 1;
+  });
+  document.getElementById('dc').onclick = () => { P.fill(0); kind.fill(0); };
+  function step() {
+    for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+      const i = y * GW + x;
+      const n = (x > 0 ? P[i - 1] : P[i]) + (x < GW - 1 ? P[i + 1] : P[i]) + (y > 0 ? P[i - GW] : P[i]) + (y < GH - 1 ? P[i + GW] : P[i]);
+      let v = P[i] * 0.4 + n * 0.15;
+      v *= kind[i] === 2 ? 0.85 : 0.985;
+      if (kind[i] === 1) v += 1.2;
+      Q[i] = v;
+    }
+    [P, Q] = [Q, P];
+  }
+  function drawDiff() {
+    const C = figColors();
+    for (let k = 0; k < 3; k++) step();
+    dx.fillStyle = C.bg; dx.fillRect(0, 0, GW * CS, GH * CS);
+    for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+      const i = y * GW + x;
+      if (kind[i] === 2) { dx.fillStyle = C.c; dx.globalAlpha = 0.5; dx.fillRect(x * CS, y * CS, CS - 1, CS - 1); }
+      const v = Math.min(1, Math.sqrt(P[i] / 6));
+      if (v > 0.01) { dx.fillStyle = C.d; dx.globalAlpha = v * 0.9; dx.fillRect(x * CS, y * CS, CS - 1, CS - 1); }
+      dx.globalAlpha = 1;
+      if (kind[i] === 1) { dx.fillStyle = C.ink; dx.fillRect(x * CS + 1, y * CS + 1, CS - 3, CS - 3); }
+    }
+    requestAnimationFrame(drawDiff);
+  }
+  requestAnimationFrame(drawDiff);
+})();
+</script>
+</body>
+</html>

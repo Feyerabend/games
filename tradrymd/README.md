@@ -105,6 +105,18 @@ away you are. Drones fire bolts aimed where you are heading, with the lead
 cut short at random. A drone that reaches you rams. The shield recharges
 slowly; at zero the game is over.
 
+## History
+
+Vector arcade machines of 1979 and 1980 drew with an electron beam that
+traced lines instead of scanning rows: rocks that drift and split, and a
+tank battle seen from inside in green wireframe. In 1984 a space game for
+a 32 KB home computer brought wireframe 3D with hidden lines removed to
+the living room, turned its ships with small-angle steps instead of sine
+tables, and unfolded eight galaxies from a few seed numbers rather than
+storing them. Trådrymd takes those three ideas (lines, normals, a seed)
+and none of the ships, rules or worlds. The
+[book](../index.html) at the top of the collection tells the longer story.
+
 ## Files
 
 | file | contents |

@@ -157,6 +157,17 @@ profile at 87–97 % on a line toward the inside of the next bend. They go
 round slower cars or wait behind them. View `3` paints the plan on the
 road, and the chart in the panel plots it against your own speed.
 
+## History
+
+From 1982 arcade racers drew the road behind the car one screen row at a
+time: each row is a slice of road at some distance, wider when near,
+shifted sideways by the bends ahead. Sprites of cars and trees were
+scaled with the same numbers. By 1986 the road rose and fell over hills
+that hid what lay beyond, and ran through changing scenery. No polygons
+were involved. Serpentin draws its road that way; racing a ghost of your
+own best lap is a later idea, from the 1990s. The
+[book](../index.html) at the top of the collection tells the longer story.
+
 ## Files
 
 | file | contents |

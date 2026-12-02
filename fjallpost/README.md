@@ -11,8 +11,8 @@ carries it. Land back on the strip to refuel and reload. When every hut
 has its post, land at home to stop the clock.
 
 The game is new; what it borrows is the method. In the mid-1980s it became
-possible to fly over terrain that was computed rather than drawn, and
-later in the decade over landscapes drawn as height fields, a column at a
+possible to fly over terrain that was computed rather than drawn; a
+little later, over landscapes drawn as height fields, a column at a
 time. The C code draws every pixel itself. The page has a panel that steps
 through the generator, colours each pixel by the mipmap it came from,
 shows the depth buffer and the rising air, and draws one frame slowly,
@@ -176,6 +176,18 @@ by pixel from the colour map.
 **A fixed timestep** (`game.c`). The physics runs 120 ticks a second.
 The page's frame time fills an accumulator; the leftover fraction is used
 to draw the plane between its last two ticks.
+
+## History
+
+In 1980 Loren Carpenter showed a short film at SIGGRAPH, a flight over
+mountains made by splitting triangles and nudging the new points at
+random. In 1982 he, Fournier and Fussell published the method, and
+diamond-square, the version on a square grid used here, followed in the
+mid-80s. By 1985 flying games on 8-bit home computers were flying
+through fractal mountains computed as they went. Drawing a landscape as a
+height field, one screen column at a time, became famous in the early
+1990s; Fjällpost pairs it with the 1980s terrain. The
+[book](../index.html) at the top of the collection tells the longer story.
 
 ## Files
 

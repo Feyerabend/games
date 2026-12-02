@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Games, 1979–1989</title>
+<link rel="stylesheet" href="book/style.css">
+<style>
+.games6 { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; margin: 10px 0 0; }
+.games6 a { display: block; border: 1px solid var(--rule); padding: 10px 12px; text-decoration: none; color: var(--ink); border-radius: 4px; }
+.games6 a:hover { border-color: var(--accent); }
+.games6 b { font: 15px var(--mono); letter-spacing: .1em; display: block; }
+.games6 span { font-size: 14px; color: var(--soft); }
+</style>
+</head>
+<body>
+<main>
+  <section class="cover">
+    <p class="kicker">a book with six games inside</p>
+    <h1>Games, 1979–1989</h1>
+    <p class="dek">How a decade of small machines taught computers to draw worlds, and what it took. History in the first part, technology in the second, and six new games to play the ideas with.</p>
+    <p>Each game in this collection is new: its own name, rules and look. What it borrows from the 1980s is a <em>method</em>, such as a road drawn one row at a time, a dungeon built by rules, or mountains made from noise. The games are written in C, compiled to WebAssembly and draw every pixel themselves. This book tells where those methods came from, what the world around them was like, and how they work, slowly enough to follow.</p>
+    <p class="small">Read it in order or jump in anywhere. Every chapter in Part II has small figures you can play with, and a link to the game that uses the idea in full. Everything here opens from disk, with no network.</p>
+  </section>
+
+  <p class="part">The games</p>
+  <div class="games6">
+    <a href="tradrymd/"><b>TRÅDRYMD</b><span>wireframe space · 1979–1984</span></a>
+    <a href="stollgang/"><b>STOLLGÅNG</b><span>a roguelike mine · 1980</span></a>
+    <a href="serpentin/"><b>SERPENTIN</b><span>a winding road race · 1982–1986</span></a>
+    <a href="fjallpost/"><b>FJÄLLPOST</b><span>mail flights over fractal fells · 1980–1985</span></a>
+    <a href="taklopp/"><b>TAKLOPP</b><span>a run over the roofs · 1983–1985</span></a>
+    <a href="kvarter/"><b>KVARTER</b><span>an isometric city · 1982–1989</span></a>
+  </div>
+
+  <h2 id="contents">Contents</h2>
+  <div id="toc"></div>
+</main>
+<script src="book/book.js"></script>
+<script>
+(function () {
+  const blurbs = {
+    'before.html': 'Oscilloscopes, a space duel on a university computer, the first arcade cabinets and home consoles.',
+    'machines.html': 'Cheap chips, home computers on the kitchen table, the crash of 1983 and the consoles that followed.',
+    'society.html': 'Cold War and unemployment, bedroom coders and type-in listings, copying, the demoscene and the panics.',
+    'sweden.html': 'A Swedish home computer in 1978, a school computer, the video-violence debate and a strong scene.',
+    'after.html': 'Polygons and the PC, the network, and how the old methods came back by choice.',
+    'small.html': 'Kilobytes and cycles: integers instead of decimals, tables instead of maths, a fixed beat of time.',
+    'lines.html': 'Vector screens, hidden lines from face normals, turning without trigonometry, a universe from a seed.',
+    'dungeons.html': 'Rooms by splitting, caves by automaton, sight by shadowcasting, monsters by distance maps.',
+    'road.html': 'Projection with one division, bends as running sums, hills hidden by a single number.',
+    'fractals.html': 'Midpoint displacement and diamond-square, erosion, light in one sweep, height fields column by column.',
+    'tiles.html': 'Tile maps, the scroll register, a ring of video memory, palettes, and jumps that feel fair.',
+    'isometric.html': 'The 2:1 diamond, the painter\'s algorithm, and a city as a set of simple rules.',
+    'games.html': 'What each of the six games takes from the decade, and what it adds.',
+    'timeline.html': 'From 1958 to now: machines, games, methods and the world around them.',
+    'sources.html': 'Where the facts come from, and where to read more.',
+  };
+  let part = '', html = '', n = 0;
+  for (const [p, f, t] of BOOK.CHAPTERS) {
+    if (p !== part) { if (part) html += '</ol>'; html += `<p class="part">${p}</p><ol class="toc">`; part = p; }
+    n++;
+    html += `<li><span class="n">${String(n).padStart(2, '0')}</span><div><a href="book/${f}">${t}</a><p>${blurbs[f] || ''}</p></div></li>`;
+  }
+  document.getElementById('toc').innerHTML = html + '</ol>';
+})();
+</script>
+</body>
+</html>
