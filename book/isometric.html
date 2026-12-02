@@ -8,7 +8,7 @@
 </head>
 <body>
 <main>
-<p class="kicker">Chapter 12 · Kvarter</p>
+<p class="kicker">Chapter 13 · Kvarter</p>
 <h1>The tilted view and the living city</h1>
 <p class="dek">Turn the map 45 degrees and squash it, and you see three sides of the world at once, with no 3D maths. Fill it with rules, and it lives.</p>
 
@@ -29,7 +29,7 @@ screen y =  8 · (i + j) − 6 · h</code></pre>
     <button type="button" id="ip">▶ watch the painter</button>
     <label><input type="checkbox" id="iid"> ID buffer</label>
   </div>
-  <figcaption><b>Figure 12.1.</b> A small block of the city painted in diagonal order, back to front. The highlighted tile is the one being painted. Each tower simply covers the tiles drawn before it. Tick <em>ID buffer</em> to see the second picture the painter writes at the same time: each pixel coloured by the number of the tile that drew it. Hover or tap the picture: the tile under the pointer is found by reading that number back.</figcaption>
+  <figcaption><b>Figure 13.1.</b> A small block of the city painted in diagonal order, back to front. The highlighted tile is the one being painted. Each tower simply covers the tiles drawn before it. Tick <em>ID buffer</em> to see the second picture the painter writes at the same time: each pixel coloured by the number of the tile that drew it. Hover or tap the picture: the tile under the pointer is found by reading that number back.</figcaption>
 </figure>
 
 <h3>Picking by reading a number</h3>
@@ -45,7 +45,7 @@ screen y =  8 · (i + j) − 6 · h</code></pre>
 <p>Power spreads from each plant through roads, lines and zones, like paint poured into connected cells: a <em>flood fill</em>. A connected network shares its plants' capacity, handed out in the order the flood reaches tiles, so when it runs short the far end goes dark first.</p>
 
 <h3>Commuting by breadth-first search</h3>
-<p>Each workplace starts a <em>breadth-first search</em> along the roads, numbering every road tile with its distance, the same distance map that the monsters walk in <a href="dungeons.html">Chapter 8</a>. Every home's trips then run downhill on those numbers, and each road tile counts what passes. Busy roads emerge without a single car being simulated. The cars you see are only for show.</p>
+<p>Each workplace starts a <em>breadth-first search</em> along the roads, numbering every road tile with its distance, the same distance map that the monsters walk in <a href="dungeons.html">Chapter 9</a>. Every home's trips then run downhill on those numbers, and each road tile counts what passes. Busy roads emerge without a single car being simulated. The cars you see are only for show.</p>
 
 <h3>Pollution as heat</h3>
 <p>Pollution spreads the way heat spreads through a metal plate. Each month every cell becomes a weighted average of itself and its four neighbours, a little of it decays, and trees, parks and water soak some up. This is <em>diffusion</em>, one of the oldest equations in physics, here as one line of arithmetic per cell.</p>
@@ -56,7 +56,7 @@ screen y =  8 · (i + j) − 6 · h</code></pre>
     <span>click to place a factory, shift-click a park</span>
     <button type="button" id="dc">clear</button>
   </div>
-  <figcaption><b>Figure 12.2.</b> Diffusion. Each step, every cell takes the average of itself and its four neighbours, loses a little, and parks (green) absorb more. Factories (dark squares) add pollution each step. Within moments a stable cloud forms around each one, shaped by the parks nearby.</figcaption>
+  <figcaption><b>Figure 13.2.</b> Diffusion. Each step, every cell takes the average of itself and its four neighbours, loses a little, and parks (green) absorb more. Factories (dark squares) add pollution each step. Within moments a stable cloud forms around each one, shaped by the parks nearby.</figcaption>
 </figure>
 
 <h3>Growth from many small choices</h3>

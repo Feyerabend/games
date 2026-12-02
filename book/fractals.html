@@ -8,7 +8,7 @@
 </head>
 <body>
 <main>
-<p class="kicker">Chapter 10 · Fjällpost</p>
+<p class="kicker">Chapter 11 · Fjällpost</p>
 <h1>Mountains from noise</h1>
 <p class="dek">A mountain range can be grown from a handful of random numbers, by splitting and nudging until the detail is fine enough. Then it has to be worn down, lit and drawn, column by column.</p>
 
@@ -26,7 +26,7 @@
     <label>roughness <input type="range" id="mh" min="30" max="80" value="55"></label>
     <button type="button" id="mn">new seed</button>
   </div>
-  <figcaption><b>Figure 10.1.</b> Midpoint displacement in one dimension. Each round halves the spacing and multiplies the size of the random nudge by the roughness. The dots are the points added in the latest round. At 50 the nudge halves each time and the ridge looks natural; higher is jagged, lower is smooth. The random numbers are drawn in the same order every time, so the big shapes stay put as you add rounds.</figcaption>
+  <figcaption><b>Figure 11.1.</b> Midpoint displacement in one dimension. Each round halves the spacing and multiplies the size of the random nudge by the roughness. The dots are the points added in the latest round. At 50 the nudge halves each time and the ridge looks natural; higher is jagged, lower is smooth. The random numbers are drawn in the same order every time, so the big shapes stay put as you add rounds.</figcaption>
 </figure>
 
 <p>The ratio by which the nudge shrinks each round decides the character of the terrain. Halving it each time gives the statistics of many real landscapes. A slower shrink makes jagged, young mountains, and a faster one gives rolling hills.</p>
@@ -51,7 +51,7 @@
 <h2>Drawing a height field, a column at a time</h2>
 <p>Fractal landscapes of the 1980s were drawn as polygons, slowly. A different method became famous in the early 1990s, notably in NovaLogic's <em>Comanche</em> (1992): draw the terrain directly from the height map, one screen column at a time, with no polygons at all. Fjällpost uses it.</p>
 <p>For each column of the screen, march away from the camera along that column's line of sight. At each step, read the height under the point from the map, and project it to a screen row with one division, the same projection as everywhere in this book. If that row is higher on the screen than anything drawn in this column so far, fill the column from the old top up to the new row with the cell's colour. Then remember the new top.</p>
-<p>That remembered top, one number per column, is the whole hidden-surface algorithm. Nearer ground drawn first hides farther ground automatically, because farther ground only shows where it rises above it. A column that reaches the top of the screen is finished early. The road in <a href="road.html">Chapter 9</a> uses the same one-number trick for its crests.</p>
+<p>That remembered top, one number per column, is the whole hidden-surface algorithm. Nearer ground drawn first hides farther ground automatically, because farther ground only shows where it rises above it. A column that reaches the top of the screen is finished early. The road in <a href="road.html">Chapter 10</a> uses the same one-number trick for its crests.</p>
 
 <figure>
   <div class="box"><canvas id="vox"></canvas></div>
@@ -59,7 +59,7 @@
     <label>column <input type="range" id="vc" min="0" max="159" value="80"></label>
     <label><input type="checkbox" id="vall" checked> draw all columns</label>
   </div>
-  <figcaption><b>Figure 10.2.</b> Left: a small fractal height map seen from above, with the camera's view and the chosen column's line of sight. Right: the view, drawn column by column. The highlighted column shows the steps along its line of sight. A step whose ground rises above everything nearer adds a band; a step that does not is hidden and costs nothing more.</figcaption>
+  <figcaption><b>Figure 11.2.</b> Left: a small fractal height map seen from above, with the camera's view and the chosen column's line of sight. Right: the view, drawn column by column. The highlighted column shows the steps along its line of sight. A step whose ground rises above everything nearer adds a band; a step that does not is hidden and costs nothing more.</figcaption>
 </figure>
 
 <h3>Mipmaps</h3>

@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Games without a program</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<p class="kicker">Chapter 6 · Grind</p>
+<h1>Games without a program</h1>
+<p class="dek">The first arcade games had no processor and no memory for the picture. They were boards of logic chips, wired so that the right spots lit up as the electron beam swept past. The ball existed only while it was being drawn.</p>
+
+<h2>A tavern in Sunnyvale, 1972</h2>
+<p>In the autumn of 1972 a new machine stood in Andy Capp's Tavern in Sunnyvale, California. It was a wooden cabinet with a black-and-white television inside, two knobs and a coin slot. On the screen a square ball crossed a net between two short bars. The company behind it, Atari, was a few months old. The engineer who built it, Allan Alcorn, had been given it as a practice project. The story goes that within days the machine stopped working, because its coin box was too full.</p>
+<p>The game was <em>Pong</em>, and it was not the first. A year earlier Nolan Bushnell and Ted Dabney had built <em>Computer Space</em> for Nutting Associates, a space duel in a fibreglass cabinet. In the same year as Pong, Magnavox sold Ralph Baer's <em>Odyssey</em>, a console for the home television. None of them had a computer inside. There was no program anywhere in them to read.</p>
+
+<h2>The limit: no memory for the picture</h2>
+<p>Today a game draws into memory, a <em>frame buffer</em>, and the hardware shows that memory on the screen. In 1972 memory was far too expensive for that. A black-and-white picture of 256 by 224 dots needs 57,344 bits. Semiconductor memory chips held a thousand bits or so each, and cost more than a games machine could carry. Microprocessors had only just appeared, and were slow and costly too.</p>
+<p>So the picture could not be stored. It had to be <em>made</em>, dot by dot, at the moment the beam needed it. A television draws its picture as a beam that sweeps across the screen in lines, top to bottom, 60 times a second in America and 50 in Europe. Whatever voltage the circuit puts on the video wire at an instant is the brightness of the spot the beam is on at that instant. A games board is a circuit that puts the right voltage there at the right time.</p>
+
+<h2>Following the beam with two counters</h2>
+<p>The board has a clock, a crystal ticking a few million times a second, one tick per dot. Two <em>counters</em> count those ticks. The first counts the dots along a line and starts again at the end of each one: in Grind, 454 counts a line. The second counts lines and starts again at the bottom of the screen: 262 lines a frame. Between them they always know where the beam is.</p>
+<p>Everything on the screen is a question about those two numbers, answered by a few <em>gates</em>, the AND, OR and NOT chips of digital logic. The top wall is "the line count is between 16 and 23". The net down the middle of a tennis game is "the dot count is 256, and bit 2 of the line count is 1", which gives a dashed line. Each answer is a wire that is on or off. OR them all together and you have the video signal.</p>
+
+<h2>A ball that is a coincidence</h2>
+<p>The ball cannot be "the dot count is <i>x</i>", because then <i>x</i> would have to be stored somewhere and changed. Instead the ball gets two counters of its own. They count the same clock ticks and lines as the beam's counters, and start again after the same number of counts. Where both of the ball's counters happen to be below 6, the ball's wire is on. That is a 6 by 6 square, drawn wherever the beam is at that moment.</p>
+<p>If the ball's dot counter counts exactly as many ticks as a line has, it meets the beam at the same place on every line, and the ball stands still. Now make one of its counts, once a frame, a little shorter or longer. From then on it meets the beam a few dots earlier or later, and the ball has moved. No arithmetic is done on a position, because there is no position. Motion is a count that runs short.</p>
+<pre><code>each clock tick:
+    ball counter += 1
+    if ball counter reaches its length:
+        ball counter = 0
+        length = 454, or 454 + dx once a frame
+    ball wire = (ball counter &lt; 6) AND (ball line counter &lt; 6)</code></pre>
+
+<figure>
+  <div class="box"><canvas id="beam"></canvas></div>
+  <div class="ctl">
+    <label>dx <input type="range" id="bdx" min="-2" max="2" value="1"></label>
+    <label>dy <input type="range" id="bdy" min="-2" max="2" value="1"></label>
+    <label>speed <input type="range" id="bsp" min="0" max="100" value="70"></label>
+    <label><input type="checkbox" id="bwin" checked> show the windows</label>
+  </div>
+  <figcaption><b>Figure 6.1.</b> A tiny screen of 32 × 24 dots, with 8 dots of blanking at the end of each line and 4 lines at the bottom. The beam sweeps it one dot at a time. The coloured stripes are where the ball's dot counter is below 2 and where its line counter is below 2; the ball is where they cross. Once a frame each counter's count runs short or long by <i>dx</i> or <i>dy</i>, and the cross moves. Slow the beam to watch it.</figcaption>
+</figure>
+
+<h2>Bounces are flip-flops</h2>
+<p>To bounce, the board must notice that the ball has met a wall. It does this with the same kind of gate: the ball's wire AND the wall's wire. If that is ever on during the frame, it sets a <em>flip-flop</em>, a one-bit memory. When the beam reaches the bottom and flies back to the top, during the <em>vertical blanking</em> when nothing is drawn, the board reads the flip-flops. A wall turns the vertical direction round. A paddle turns the horizontal direction round. Then the flip-flops are cleared for the next frame.</p>
+<p>The paddle can do more than reverse the ball. Its own line counter knows which part of the paddle is being drawn. The board latches a couple of its bits at the moment of contact and uses them to choose the new slope: steep off the ends, shallow off the middle. That gives the player something to aim with.</p>
+
+<h2>Knobs and timers</h2>
+<p>The player turns a knob, a <em>potentiometer</em>, a variable resistor. It is wired to a timer chip, the 555, started at the top of each frame. The resistance sets how long the timer runs, and when it runs out, a small counter turns the paddle on for a fixed number of lines. Turn the knob and the paddle moves, smoothly, with no numbers involved at all.</p>
+<p>The score is the last piece. Each digit is a <em>decade counter</em>, a chip that counts 0 to 9, feeding a decoder chip that says which of the seven segments of a digit to light. Where on the screen each segment lies is, again, a question about the beam counters' low bits.</p>
+
+<figure>
+  <div class="box"><canvas id="segs"></canvas></div>
+  <div class="ctl">
+    <label>digit <input type="range" id="sd" min="0" max="9" value="7"></label>
+    <label><input type="checkbox" id="sall"> show every segment's area</label>
+  </div>
+  <figcaption><b>Figure 6.2.</b> One digit cell, 16 dots by 32 lines, magnified. Each segment is an area decided by gates on the beam's position inside the cell: <i>a</i> is the top four lines, <i>b</i> the right four dots of the top half, <i>g</i> four lines across the middle. The decoder lights the segments the digit needs. A dot is white where a lit segment's area covers it.</figcaption>
+</figure>
+
+<h2>Sound from a counter bit</h2>
+<p>A counter's bits go on and off at steady rates. Bit 0 of the line counter flips every line, bit 1 every two, bit 5 every 32. Each is a square wave, and sent to a speaker, a tone. With 15,720 lines a second, bit 5 is a 246 Hz buzz and bit 4 an octave above. The beeps of these games are the sound of their own counters, switched on for a moment by a flip-flop.</p>
+
+<div class="aside"><h4>How many chips</h4>
+<p>A board of this kind held some dozens of small logic chips, each with a few gates or one counter. There was no program to change: a new game meant a new board. Copying a game meant copying its wiring, and many companies did. The number of chips was the cost, so designers looked for every way to make one counter do two jobs.</p></div>
+
+<h2>Grind</h2>
+<p>Grind is a new game made the same way. The C code holds what a board would hold, counters, flip-flops and timers, and runs it one clock tick at a time, about seven million times a second. You turn a paddle's knob and try to send the ball through a gap that wanders up and down a wall on the far side. With two players, the second holds the gap. Its panel shows which signal lit each pixel, the ball's two counter windows crossing, the beam slowed to a few ticks a frame, and a logic analyser on the line through the ball.</p>
+
+<div class="play"><b>GRIND</b><span>Turn to view 6 and watch the ball's stripes cross; view 7 slows the beam until you can see a frame being drawn.</span><a class="go" href="../grind/">play ▸</a></div>
+
+<h2>After</h2>
+<p>In 1974 <em>Tank</em> from Kee Games kept the shapes of its tanks in a read-only memory chip, so the picture of an object was no longer wiring. In 1975 <em>Gun Fight</em> from Midway, a reworking of Taito's <em>Western Gun</em>, put an Intel 8080 microprocessor in the cabinet: the game became a program, and the screen a picture in memory. Within a few years, boards built of logic alone were gone.</p>
+<p>The idea of the counter that meets the beam did not go away. It moved inside the chips. The <em>sprites</em> of the home computers and consoles of the 1980s, in the Commodore 64, the NES and many more, are counters compared with the beam position in silicon, with a small pattern instead of a plain square. And the Atari VCS of 1977 had a processor but almost no memory, so its programs had to feed the picture to the beam line by line, the subject of the next part of this story.</p>
+</main>
+<script src="book.js"></script>
+<script>
+// Figure 6.1: a tiny board, one dot at a time
+(function () {
+  const cv = document.getElementById('beam'), W = 640, H = 330;
+  const ctx = figCanvas(cv, W, H);
+  const HT = 40, VT = 28, HV = 32, VV = 24, B = 2, CELL = 11, OX = 10, OY = 10;
+  const glow = new Float32Array(HT * VT), lit = new Uint8Array(HT * VT), wins = new Uint8Array(HT * VT);
+  let h = 0, v = 0, bh = HT - 10, bv = VT - 8, bhl = HT, bvl = VT, moved = false, acc = 0, last = 0, frames = 0;
+  const $ = id => document.getElementById(id);
+  function clock() {
+    const vis = h < HV && v < VV, ball = bh < B && bv < B, i = v * HT + h;
+    if (vis) { lit[i] = ball ? 1 : 0; wins[i] = (bh < B ? 1 : 0) | (bv < B ? 2 : 0); if (ball) glow[i] = 1; }
+    if (++bh >= bhl) { bh = 0; bhl = HT; if (v === 0 && !moved) { bhl = HT + +$('bdx').value; moved = true; } }
+    if (++h === HT) {
+      h = 0; v++;
+      if (++bv >= bvl) { bv = 0; bvl = VT + +$('bdy').value; }
+      if (v === VT) { v = 0; moved = false; frames++; }
+    }
+  }
+  function frame(t) {
+    const dt = last ? Math.min(0.1, (t - last) / 1000) : 0; last = t;
+    const sp = +$('bsp').value, rate = Math.pow(10, 1 + sp / 100 * 3.3);   // 10 to 20,000 ticks a second
+    acc += dt * rate;
+    let n = Math.floor(acc); acc -= n;
+    if (n > HT * VT * 4) n = HT * VT * 4;
+    while (n-- > 0) clock();
+    for (let i = 0; i < glow.length; i++) glow[i] *= Math.pow(0.08, dt);
+    draw(rate);
+    requestAnimationFrame(frame);
+  }
+  function draw(rate) {
+    const C = figColors(), showWin = $('bwin').checked;
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+    for (let y = 0; y < VT; y++) for (let x = 0; x < HT; x++) {
+      const i = y * HT + x, px = OX + x * CELL, py = OY + y * CELL;
+      const blank = x >= HV || y >= VV;
+      ctx.fillStyle = blank ? C.rule : '#0b0c10';
+      ctx.globalAlpha = blank ? 0.35 : 1;
+      ctx.fillRect(px, py, CELL - 1, CELL - 1);
+      ctx.globalAlpha = 1;
+      if (blank) continue;
+      if (showWin && wins[i]) { ctx.fillStyle = C.a; ctx.globalAlpha = 0.28; ctx.fillRect(px, py, CELL - 1, CELL - 1); ctx.globalAlpha = 1; }
+      const g = Math.max(glow[i], lit[i] ? 0.25 : 0);
+      if (g > 0.02) { ctx.fillStyle = '#f4f6fa'; ctx.globalAlpha = Math.min(1, g); ctx.fillRect(px, py, CELL - 1, CELL - 1); ctx.globalAlpha = 1; }
+    }
+    // the beam
+    ctx.strokeStyle = C.e; ctx.lineWidth = 2;
+    ctx.strokeRect(OX + h * CELL - 1, OY + v * CELL - 1, CELL + 1, CELL + 1);
+    // the counters
+    const X = OX + HT * CELL + 16;
+    ctx.font = '13px ui-monospace, Menlo, monospace'; ctx.fillStyle = C.ink;
+    const lines = [
+      ['beam', ''], ['  dot', h + ' of ' + HT], ['  line', v + ' of ' + VT], ['', ''],
+      ['ball', ''], ['  dot count', bh + ' / ' + bhl], ['  line count', bv + ' / ' + bvl], ['', ''],
+      ['ball wire', (bh < B && bv < B) ? 'ON' : 'off'], ['', ''],
+      ['frames', String(frames)], ['ticks a second', Math.round(rate).toLocaleString('en')],
+    ];
+    lines.forEach(([a, b], k) => {
+      ctx.fillStyle = a && !a.startsWith(' ') ? C.soft : C.ink;
+      ctx.fillText(a, X, OY + 14 + k * 20);
+      ctx.fillStyle = b === 'ON' ? C.a : C.ink;
+      ctx.fillText(b, X + 112, OY + 14 + k * 20);
+    });
+    ctx.fillStyle = C.soft;
+    ctx.fillText('blanking', OX + HV * CELL + 4, OY + VT * CELL + 14 > H ? H - 4 : OY + VT * CELL + 14);
+  }
+  requestAnimationFrame(frame);
+})();
+
+// Figure 6.2: seven segments from gates
+(function () {
+  const cv = document.getElementById('segs'), W = 640, H = 300;
+  const ctx = figCanvas(cv, W, H);
+  const SEGS = [0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F];
+  const NAMES = 'abcdefg';
+  const RULES = [
+    'a  line < 4',
+    'b  dot ≥ 12 and line < 16',
+    'c  dot ≥ 12 and line ≥ 16',
+    'd  line ≥ 28',
+    'e  dot < 4 and line ≥ 16',
+    'f  dot < 4 and line < 16',
+    'g  14 ≤ line < 18',
+  ];
+  const at = (x, y) => (y < 4 ? 1 : 0) | (x >= 12 && y < 16 ? 2 : 0) | (x >= 12 && y >= 16 ? 4 : 0) | (y >= 28 ? 8 : 0) |
+    (x < 4 && y >= 16 ? 16 : 0) | (x < 4 && y < 16 ? 32 : 0) | (y >= 14 && y < 18 ? 64 : 0);
+  const COLS = () => { const C = figColors(); return [C.a, C.b, C.c, C.d, C.e, C.a, C.b]; };
+  function draw() {
+    const C = figColors(), d = +document.getElementById('sd').value, all = document.getElementById('sall').checked;
+    const m = SEGS[d], cols = COLS(), S = 8.4, OX = 20, OY = 14;
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+    for (let y = 0; y < 32; y++) for (let x = 0; x < 16; x++) {
+      const a = at(x, y), on = (a & m) !== 0;
+      ctx.fillStyle = on ? '#f4f6fa' : '#0b0c10';
+      ctx.fillRect(OX + x * S, OY + y * S, S - 1, S - 1);
+      if (all && a && !on) {
+        const k = Math.log2(a & -a);
+        ctx.fillStyle = cols[k]; ctx.globalAlpha = 0.35; ctx.fillRect(OX + x * S, OY + y * S, S - 1, S - 1); ctx.globalAlpha = 1;
+      }
+    }
+    const X = OX + 16 * S + 30;
+    ctx.font = '14px ui-monospace, Menlo, monospace';
+    ctx.fillStyle = C.soft; ctx.fillText('decoder in: ' + d + ' = ' + d.toString(2).padStart(4, '0'), X, OY + 16);
+    ctx.fillText('segments lit: ' + [...NAMES].filter((_, i) => m >> i & 1).join(' '), X, OY + 38);
+    RULES.forEach((r, i) => {
+      const on = m >> i & 1;
+      ctx.fillStyle = on ? C.ink : C.faint;
+      ctx.fillText((on ? '● ' : '○ ') + r, X, OY + 76 + i * 26);
+    });
+  }
+  document.getElementById('sd').oninput = draw;
+  document.getElementById('sall').onchange = draw;
+  window.addEventListener('themechange', draw);
+  draw();
+})();
+</script>
+</body>
+</html>
