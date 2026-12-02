@@ -34,7 +34,7 @@
 <p>The trade is always memory against time. On a machine with 64 KB the programmer had to choose which tables were worth their bytes. Sometimes the best trade was to avoid the formula altogether. <a href="lines.html">Chapter 7</a> shows how a spaceship can be turned without any sine at all.</p>
 
 <h2>Compute, don't store</h2>
-<p>The opposite trade is just as important: when memory is short and the processor has spare time, regenerate data instead of keeping it. A random-number generator started from the same <em>seed</em> always produces the same sequence. So a level, a planet or a galaxy can be stored as a single number and rebuilt whenever it is needed. Elite's 2,048 planets took no more space than their generator. All six games in this book build their worlds this way: a dungeon from a mine number, a track from a road number, a landscape from a world number, a street from a street number.</p>
+<p>The opposite trade is just as important: when memory is short and the processor has spare time, regenerate data instead of keeping it. A random-number generator started from the same <em>seed</em> always produces the same sequence. So a level, a planet or a galaxy can be stored as a single number and rebuilt whenever it is needed. Elite's 2,048 planets took no more space than their generator. The games of the 1980s in this book build their worlds this way: a dungeon from a mine number, a track from a road number, a landscape from a world number, a street from a street number.</p>
 <p>The generator has to be tiny and fast. These games use <em>xorshift</em>, which mixes a 32-bit number by shifting it and combining it with itself three times:</p>
 <pre><code>x ^= x &lt;&lt; 13;
 x ^= x &gt;&gt; 17;

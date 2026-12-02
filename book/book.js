@@ -14,7 +14,7 @@
     ['Part II · Technology', 'fractals.html', 'Mountains from noise'],
     ['Part II · Technology', 'tiles.html', 'Tiles and the scrolling screen'],
     ['Part II · Technology', 'isometric.html', 'The tilted view and the living city'],
-    ['Part III · The games', 'games.html', 'Six games'],
+    ['Part III · The games', 'games.html', 'The games'],
     ['Part III · The games', 'timeline.html', 'Timeline'],
     ['Part III · The games', 'sources.html', 'Sources and further reading'],
   ];

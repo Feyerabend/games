@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Six games</title>
+<title>The games</title>
 <link rel="stylesheet" href="style.css">
 <style>
 .g { border-top: 1px solid var(--rule); padding-top: 4px; margin-top: 36px; }
@@ -18,10 +18,21 @@
 <body>
 <main>
 <p class="kicker">Chapter 13</p>
-<h1>Six games</h1>
+<h1>The games</h1>
 <p class="dek">Each game takes one or two methods of the decade and builds something new around them. None of them is a copy: what they borrow is how things are done, not what is shown.</p>
 
-<p>All six share the habits of <a href="small.html">Chapter 6</a>. They are written in C with no standard library and compiled to WebAssembly. They draw every pixel into their own memory, build their worlds from a seed and run on a fixed beat of time. Each has native tests that run thousands of checks: every pixel drawn once, collision never failing, levels always solvable and replays exact. Each has a panel beside the picture that shows the method at work while you play. Each opens by double-clicking its <code>index.html</code>.</p>
+<p>They share the habits of <a href="small.html">Chapter 6</a>. They are written in C with no standard library and compiled to WebAssembly. They draw every pixel into their own memory, build their worlds from a seed and run on a fixed beat of time. Each has native tests that run thousands of checks: every pixel drawn once, collision never failing, levels always solvable and replays exact. Each has a panel beside the picture that shows the method at work while you play. Each opens by double-clicking its <code>index.html</code>.</p>
+
+<section class="g">
+<h2>GRIND</h2>
+<p class="when">a gate, and a logic gate · from 1972 to 1975 · <a href="../grind/">play</a></p>
+<dl>
+<dt>The game</dt><dd>You turn a paddle's knob and try to send the ball through a gap that wanders up and down a wall on the far side. With two players, the second holds the gap.</dd>
+<dt>From the decade before</dt><dd>Games built from logic chips with no processor and no memory: counters that follow the beam, a ball that is only a coincidence of two counters, motion as a count run short or long once a frame, bounces as flip-flops, paddles as timers.</dd>
+<dt>What is new</dt><dd>The goal is a gap to aim for rather than an opponent's side, and the gap can be the second player. The whole board is simulated one pixel clock at a time, seven million times a second.</dd>
+<dt>In the panel</dt><dd>See which signal lit each pixel, the counters' windows crossing where the ball is, the beam slowed down to four clocks a frame, and a logic analyser on the line through the ball.</dd>
+</dl>
+</section>
 
 <section class="g">
 <h2>TRÅDRYMD</h2>

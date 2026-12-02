@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grind</title>
+<style>
+:root {
+  --bg: #0a0b0d;
+  --fg: #e8ecf1;
+  --dim: #8c94a0;
+  --panel: #121418;
+  --rule: #262a31;
+  --accent: #ffd35c;
+  --ball: #ff6050;
+  --gate: #5cdcff;
+  --digit: #78ff8c;
+}
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
+  font: 13px/1.45 ui-monospace, "SF Mono", Menlo, Consolas, monospace; overflow: hidden; }
+#app { display: grid; grid-template-columns: 1fr 380px; grid-template-rows: auto 1fr auto; height: 100%; }
+#app.nopanel { grid-template-columns: 1fr 0; }
+#top { grid-column: 1 / 3; display: flex; gap: 14px; align-items: center; padding: 7px 12px;
+  border-bottom: 1px solid var(--rule); background: var(--panel); flex-wrap: wrap; }
+#top .name { letter-spacing: .18em; }
+#view { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; background: #000; touch-action: none; }
+#stage { position: relative; }
+canvas#c { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+/* the glass: scan lines and a little curvature of light */
+#glass { position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0, rgba(0,0,0,0) 2px, rgba(0,0,0,.28) 3px),
+              radial-gradient(ellipse at center, rgba(255,255,255,.03) 0, rgba(0,0,0,.35) 100%); }
+.hud { position: absolute; pointer-events: none; text-shadow: 0 1px 2px #000, 0 0 6px #000; white-space: pre; }
+#mid { left: 0; right: 0; top: 40%; text-align: center; font-size: 1.7em; font-weight: 700; letter-spacing: .3em; color: var(--fg); }
+#sub { left: 0; right: 0; top: 52%; text-align: center; color: var(--dim); white-space: normal; padding: 0 20px; }
+#beam { left: .8em; bottom: .6em; color: var(--accent); }
+#err { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; padding: 24px; color: #ff8a5c; }
+#bottom { grid-column: 1 / 3; padding: 5px 12px; border-top: 1px solid var(--rule); background: var(--panel); color: var(--dim); }
+#panel { border-left: 1px solid var(--rule); background: var(--panel); overflow-y: auto; padding: 12px 14px 24px; }
+#app.nopanel #panel { display: none; }
+h1 { font-size: 15px; margin: 0 0 2px; letter-spacing: .08em; }
+h2 { font-size: 11px; margin: 16px 0 6px; color: var(--dim); letter-spacing: .12em; text-transform: uppercase; font-weight: 600; }
+.sub { color: var(--dim); margin: 0 0 6px; }
+label.t { display: flex; gap: 8px; align-items: baseline; padding: 2px 0; cursor: pointer; }
+input[type=radio], input[type=checkbox] { accent-color: var(--accent); }
+kbd { color: var(--accent); font: inherit; }
+table { border-collapse: collapse; width: 100%; }
+td { padding: 1px 0; }
+td.n { text-align: right; color: var(--accent); font-variant-numeric: tabular-nums; }
+button { background: #1c1f25; color: var(--fg); border: 1px solid var(--rule); font: inherit; padding: 3px 8px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.on { border-color: var(--accent); color: var(--accent); }
+.row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+#scope { display: block; width: 100%; background: #050607; border: 1px solid var(--rule); }
+.ffs { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+.ffs span { border: 1px solid var(--rule); padding: 0 5px; color: var(--dim); }
+.ffs span.on { border-color: var(--ball); color: var(--ball); }
+details { border-top: 1px solid var(--rule); padding: 6px 0; }
+summary { cursor: pointer; }
+details p { color: #b4bac4; margin: 6px 0 2px; }
+@media (max-width: 900px) {
+  #app, #app.nopanel { grid-template-columns: 1fr; }
+  #panel { display: none; }
+  #top, #bottom { grid-column: 1; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top">
+    <span class="name">GRIND</span>
+    <button id="one"><kbd>1</kbd> one player</button>
+    <button id="two"><kbd>2</kbd> two players</button>
+    <button id="pause"><kbd>P</kbd> pause</button>
+    <label class="t"><input type="checkbox" id="sound" checked><span><kbd>M</kbd> sound</span></label>
+  </div>
+  <div id="view">
+    <div id="stage">
+      <canvas id="c"></canvas>
+      <div id="glass"></div>
+      <div class="hud" id="mid"></div>
+      <div class="hud" id="sub"></div>
+      <div class="hud" id="beam"></div>
+    </div>
+    <div id="err"></div>
+  </div>
+  <aside id="panel">
+    <h1>Under the hood</h1>
+    <p class="sub">There is no program here. The C code is a board of 1970s logic run one pixel clock at a time: counters, gates, flip-flops and two timers. Nothing stores where the ball is. <kbd>?</kbd> hides this panel.</p>
+
+    <h2>View</h2>
+    <label class="t"><input type="radio" name="vw" value="0" checked><span><kbd>0</kbd> the screen</span></label>
+    <label class="t"><input type="radio" name="vw" value="1"><span><kbd>5</kbd> which signal lit each pixel</span></label>
+    <label class="t"><input type="radio" name="vw" value="2"><span><kbd>6</kbd> the counters' windows, and where they meet</span></label>
+    <label class="t"><input type="radio" name="vw" value="3"><span><kbd>7</kbd> the beam, slowed down</span></label>
+    <div class="row" style="margin-top:6px" id="speeds">
+      <span class="sub" style="margin:0">beam speed</span>
+      <button data-c="4">4 clocks</button><button data-c="454">a line</button><button data-c="4540">10 lines</button><button data-c="30000">fast</button>
+    </div>
+
+    <h2>A line on the logic analyser</h2>
+    <canvas id="scope" width="520" height="250"></canvas>
+    <p class="sub" id="scopeline"></p>
+
+    <h2>The board, this frame</h2>
+    <table>
+      <tr><td>beam: clock, line</td><td class="n" id="hv"></td></tr>
+      <tr><td>ball counters: clock, line</td><td class="n" id="bc"></td></tr>
+      <tr><td>their next count runs to</td><td class="n" id="bl"></td></tr>
+      <tr><td>motion: dx clocks, dy lines a frame</td><td class="n" id="mo"></td></tr>
+      <tr><td>so the ball is drawn from</td><td class="n" id="bxy"></td></tr>
+      <tr><td>paddle timer: delay, length</td><td class="n" id="pad"></td></tr>
+      <tr><td>gate timer: delay, length</td><td class="n" id="gap"></td></tr>
+      <tr><td>hits this rally, speed</td><td class="n" id="ral"></td></tr>
+    </table>
+    <p class="sub" style="margin-top:6px">Flip-flops set last frame:</p>
+    <div class="ffs" id="ffs"></div>
+
+    <h2>How it works</h2>
+    <details open><summary>A ball that is only a coincidence</summary>
+      <p>Two counters follow the electron beam: one counts the 454 clocks of a line, one the 262 lines of a frame. The ball has two counters of its own that count the same clocks and lines. Where both of the ball's counters are below 6, the ball's signal is on, and that is the ball: a 6 × 6 square that appears wherever the beam happens to be at that moment.</p>
+      <p>If the ball's counter counts exactly 454 clocks, it meets the beam at the same place every line, and the ball stands still. Once a frame, the count is made a little short or long, by dx, and from then on it meets the beam dx clocks earlier or later. That is all motion is. View 6 shows the two windows as stripes across the screen: the ball is where they cross.</p>
+    </details>
+    <details><summary>Bounces are flip-flops</summary>
+      <p>The ball's signal is ANDed with each of the others: the walls, the paddle, the gate, the goal strip behind it. If the AND is ever true during the frame, a flip-flop is set. In vertical blanking, when the beam goes back to the top, the flip-flops are read: a wall flips dy, the paddle flips dx, the goal adds one to a counter, and they are cleared for the next frame.</p>
+      <p>The paddle is cut into eighths by its own line counter. The eighth the ball touches first is latched and sets the new slope, steep at the ends and shallow in the middle.</p>
+    </details>
+    <details><summary>The paddle and the gate are timers</summary>
+      <p>At the top of the field a timer starts. Its delay is set by the knob, a potentiometer; when it runs out, a small counter turns the paddle on for 32 lines. The gap in the gate wall is the same circuit run the other way: the wall is drawn except while its timer is on. With one player the gap wanders by itself and narrows as you score. With two, the second player holds the gate's knob.</p>
+    </details>
+    <details><summary>The score is wiring too</summary>
+      <p>Each digit is a decade counter feeding a seven-segment decoder. Where the segments go on the screen is decided by gates on the low bits of the beam counters: segment a is "the top four lines of the cell", segment b is "the right four clocks of its top half", and so on. The sounds are bits of the line counter switched to the speaker: bit 5 for a wall (246 Hz), bit 4 for the paddle (491 Hz), bit 6 for a miss.</p>
+    </details>
+    <details><summary>What a board like this would hold</summary>
+      <p>Two beam counters of 9 bits, two ball counters, two motion selectors that load a short or long count, two timers with line counters, seven collision flip-flops, three decade counters with a decoder, a serve timer, and a few dozen gates to join it up. No memory chip and no processor: the picture exists only while the beam is drawing it.</p>
+    </details>
+  </aside>
+  <div id="bottom">One player: W / S, ↑ / ↓ or the mouse turn the paddle's knob. Get the ball through the gap in the gate; three misses and it is over. Two players: the second holds the gate with I / K or the right half of the screen.</div>
+</div>
+
+<!-- The module as base64 (built by make), so the page runs from file:// too. -->
+<script src="grind.wasm.js"></script>
+<script>
+(async function () {
+  const $ = id => document.getElementById(id);
+  const canvas = $('c'), ctx = canvas.getContext('2d'), view = $('view');
+
+  let w;
+  try {
+    let inst;
+    if (window.GRIND_WASM) {
+      const bytes = Uint8Array.from(atob(window.GRIND_WASM), c => c.charCodeAt(0));
+      inst = await WebAssembly.instantiate(bytes, {});
+    } else {
+      inst = await WebAssembly.instantiate(await (await fetch('grind.wasm')).arrayBuffer(), {});
+    }
+    w = inst.instance.exports;
+    window.grind = w; // the exports, for poking at from the console
+  } catch (e) {
+    $('err').style.display = 'flex';
+    $('err').textContent = 'Could not load the game module. Run "make" in this folder to build grind.wasm and grind.wasm.js.';
+    return;
+  }
+
+  const S = i => w.stat(i);
+  const W = w.fbw(), H = w.fbh(), HT = S(23), VT = S(24), HZ = S(25), HV0 = S(26), VV0 = S(27), POTMAX = S(33);
+  canvas.width = W;
+  canvas.height = H;
+  // the tube is 4:3, so its pixels are a little narrower than tall
+  let sx = 1, sy = 1;
+  function layout() {
+    const s = Math.min(view.clientWidth / (H * 4 / 3), view.clientHeight / H) * 0.96;
+    sy = s; sx = s * (H * 4 / 3) / W;
+    canvas.style.width = W * sx + 'px';
+    canvas.style.height = H * sy + 'px';
+    $('stage').style.fontSize = Math.max(10, Math.min(18, s * 5)) + 'px';
+  }
+  new ResizeObserver(layout).observe(view);
+
+  // ---- modes and buttons ----
+  let paused = false, mode = 0;
+  function play(m) { mode = m; w.reset(m); paused = false; w.pause(0); $('pause').classList.remove('on'); }
+  const blur = e => e && e.currentTarget && e.currentTarget.blur();
+  $('one').onclick = e => { play(1); blur(e); };
+  $('two').onclick = e => { play(2); blur(e); };
+  function setPause(p) { paused = p; w.pause(p ? 1 : 0); $('pause').classList.toggle('on', p); }
+  $('pause').onclick = e => { setPause(!paused); blur(e); };
+
+  let vmode = 0, beamClocks = 454;
+  function setView(v) {
+    vmode = v; w.view(v);
+    document.querySelector(`input[name=vw][value="${v}"]`).checked = true;
+    if (v !== 3) w.finish();   // back to whole frames
+  }
+  document.querySelectorAll('input[name=vw]').forEach(r => r.onchange = () => { setView(+r.value); r.blur(); });
+  function setSpeed(c) {
+    beamClocks = c;
+    document.querySelectorAll('#speeds button').forEach(b => b.classList.toggle('on', +b.dataset.c === c));
+  }
+  document.querySelectorAll('#speeds button').forEach(b => b.onclick = e => { setSpeed(+b.dataset.c); if (vmode !== 3) setView(3); blur(e); });
+  setSpeed(454);
+
+  // ---- keys: they turn the knobs ----
+  const KEYS = { KeyW: 1, ArrowUp: 1, KeyS: 2, ArrowDown: 2, KeyI: 4, KeyK: 8 };
+  const held = new Set();
+  function sendInput() {
+    let b = 0;
+    for (const k of held) b |= KEYS[k] || 0;
+    // with one player the arrows and W/S are both player one
+    w.input(b);
+  }
+  addEventListener('keydown', e => {
+    audioOn();
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.code in KEYS) { held.add(e.code); sendInput(); e.preventDefault(); return; }
+    if (e.repeat) return;
+    switch (e.key) {
+      case '1': play(1); break;
+      case '2': play(2); break;
+      case 'p': case 'P': case 'Escape': setPause(!paused); break;
+      case 'm': case 'M': $('sound').checked = !$('sound').checked; break;
+      case '0': setView(0); break;
+      case '5': setView(1); break;
+      case '6': setView(2); break;
+      case '7': setView(3); break;
+      case '[': setSpeed(Math.max(4, Math.round(beamClocks / 4))); break;
+      case ']': setSpeed(Math.min(30000, beamClocks * 4)); break;
+      case '?': case '/': $('app').classList.toggle('nopanel'); break;
+      default: return;
+    }
+    e.preventDefault();
+  });
+  addEventListener('keyup', e => { if (held.delete(e.code)) sendInput(); });
+  addEventListener('blur', () => { held.clear(); sendInput(); });
+
+  // ---- the mouse and fingers turn the knobs too ----
+  const FIELD0 = 24, FIELD1 = 248;
+  function knobFrom(ev, which) {
+    const r = canvas.getBoundingClientRect();
+    const line = (ev.clientY - r.top) / r.height * H + VV0;
+    const len = which === 0 ? 32 : 48;
+    w.set_pot(which, Math.round(line - FIELD0 - len / 2));
+  }
+  view.addEventListener('pointermove', ev => {
+    if (ev.pointerType === 'mouse') { if (mode !== 0) knobFrom(ev, 0); return; }
+    if (!ev.buttons && ev.pointerType !== 'touch') return;
+    const r = canvas.getBoundingClientRect();
+    knobFrom(ev, mode === 2 && ev.clientX > r.left + r.width / 2 ? 1 : 0);
+  });
+  view.addEventListener('pointerdown', ev => {
+    audioOn();
+    if (mode === 0) { play(1); return; }
+    const r = canvas.getBoundingClientRect();
+    knobFrom(ev, mode === 2 && ev.clientX > r.left + r.width / 2 ? 1 : 0);
+  });
+
+  // ---- sound: bits of the line counter, switched to a speaker ----
+  let au = null;
+  function audioOn() {
+    if (au) { if (au.ctx.state === 'suspended') au.ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const c = new AC();
+    const master = c.createGain(); master.gain.value = 0.16; master.connect(c.destination);
+    au = { ctx: c, master };
+  }
+  const LINE_HZ = HT * VT * HZ / HT;          // 15,720 lines a second
+  const bit = n => LINE_HZ / Math.pow(2, n + 1); // a counter bit n is a square wave of this pitch
+  function tone(f, dur, at = 0) {
+    const c = au.ctx, t = c.currentTime + at;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = 'square'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.5, t); g.gain.setValueAtTime(0, t + dur);
+    o.connect(g); g.connect(au.master); o.start(t); o.stop(t + dur + 0.01);
+  }
+  function sound() {
+    const s = w.sfx();
+    if (!au || !$('sound').checked || !s) return;
+    if (s & 1) tone(bit(4), 0.035);                    // paddle
+    if (s & 2) tone(bit(5), 0.02);                     // wall
+    if (s & 4) { tone(bit(3), 0.06); tone(bit(4), 0.12, 0.07); } // goal
+    if (s & 8) tone(bit(6), 0.3);                      // miss
+    if (s & 16) { tone(bit(6), 0.25, 0.32); tone(bit(7), 0.5, 0.6); } // over
+  }
+
+  // ---- the HUD ----
+  function hud() {
+    let mid = '', sub = '';
+    const st = S(11), over = S(12);
+    if (st === 0) {
+      mid = over ? 'GAME OVER' : 'GRIND';
+      sub = '1: one player · 2: two players' + (over ? '' : ' · or click');
+    } else if (paused) { mid = 'PAUSED'; sub = 'P to go on'; }
+    $('mid').textContent = mid;
+    $('sub').textContent = sub;
+    $('beam').textContent = vmode === 3 ? `beam at clock ${S(0)}, line ${S(1)}` + (S(1) < VV0 || S(1) >= VV0 + H ? ' · vertical blanking' : S(0) < HV0 || S(0) >= HV0 + W ? ' · horizontal blanking' : '') : '';
+  }
+
+  // ---- the logic analyser: one line of the last frame, signal by signal ----
+  const scope = $('scope'), sc = scope.getContext('2d');
+  const TRACES = [
+    ['video out', 0, '#e8ecf1', (s, win) => s !== 0],
+    ['ball clock count<6', 1, '#ff6050', (s, win) => win & 1],
+    ['ball line count<6', 1, '#ff6050', (s, win) => win & 2],
+    ['  AND: ball', 1, '#ff6050', (s, win) => s & 8],
+    ['paddle timer', 2, '#ffd35c', (s, win) => win & 4],
+    ['paddle column', 2, '#ffd35c', (s, win) => win & 16],
+    ['  AND: paddle', 2, '#ffd35c', (s, win) => s & 4],
+    ['gate wall', 3, '#5cdcff', (s, win) => s & 2],
+    ['score segments', 4, '#78ff8c', (s, win) => s & 16],
+  ];
+  function drawScope() {
+    let line;
+    if (vmode === 3) line = Math.min(VV0 + H - 1, Math.max(VV0, S(1)));
+    else line = S(7) >= 0 ? S(7) + 2 : VV0 + 100;
+    const y = line - VV0;
+    const sig = new Uint8Array(w.memory.buffer, w.sig() + y * W, W);
+    const win = new Uint8Array(w.memory.buffer, w.win() + y * W, W);
+    const SW = scope.width, SH = scope.height, L = 175, rowH = (SH - 20) / TRACES.length;
+    sc.fillStyle = '#050607'; sc.fillRect(0, 0, SW, SH);
+    sc.font = '13px ui-monospace, Menlo, monospace';
+    const X = x => L + (x / W) * (SW - L - 6);
+    TRACES.forEach(([name, , col, f], i) => {
+      const y0 = 10 + i * rowH, hi = y0 + 4, lo = y0 + rowH - 6;
+      sc.fillStyle = '#8c94a0'; sc.fillText(name, 6, lo);
+      sc.strokeStyle = col; sc.lineWidth = 1.5; sc.beginPath();
+      let prev = null;
+      for (let x = 0; x < W; x++) {
+        const v = f(sig[x], win[x]) ? hi : lo;
+        if (prev === null) sc.moveTo(X(x), v); else if (v !== prev) { sc.lineTo(X(x), prev); sc.lineTo(X(x), v); }
+        prev = v;
+      }
+      sc.lineTo(X(W), prev); sc.stroke();
+    });
+    if (vmode === 3 && S(1) === line) {
+      const bx = X(Math.min(W, Math.max(0, S(0) - HV0)));
+      sc.strokeStyle = '#fff'; sc.setLineDash([3, 3]); sc.beginPath(); sc.moveTo(bx, 0); sc.lineTo(bx, SH); sc.stroke(); sc.setLineDash([]);
+    }
+    $('scopeline').textContent = `Line ${line}, clocks ${HV0}–${HV0 + W - 1} (the visible part of 0–${HT - 1}).` + (vmode === 3 ? ' The line the beam is on.' : ' A line through the ball.');
+  }
+
+  // ---- the panel ----
+  const FF = ['top', 'bottom', 'paddle', 'gate', 'goal', 'miss', 'left wall'];
+  $('ffs').innerHTML = FF.map((n, i) => `<span id="ff${i}">${n}</span>`).join('');
+  const sgn = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v);
+  let frameN = 0;
+  function panel() {
+    $('hv').textContent = `${S(0)}, ${S(1)}`;
+    $('bc').textContent = `${S(2)}, ${S(3)}`;
+    $('bl').textContent = `${S(28)}, ${S(29)}`;
+    $('mo').textContent = S(20) ? `${sgn(S(4))}, ${sgn(S(5))}` : 'held (serve)';
+    $('bxy').textContent = S(6) >= 0 ? `clock ${S(6)}, line ${S(7)}` : 'not drawn';
+    $('pad').textContent = S(11) ? `${S(13)}, 32 lines` : 'no paddle';
+    $('gap').textContent = `${S(14)}, ${S(15)} lines`;
+    $('ral').textContent = `${S(16)}, ${S(32)} clocks/frame`;
+    const ff = S(18);
+    FF.forEach((n, i) => $('ff' + i).classList.toggle('on', !!(ff & (1 << i))));
+  }
+
+  // ---- loop ----
+  let last = performance.now();
+  function tick(now) {
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    if (vmode === 3) w.run(Math.round(beamClocks * dt * 60));
+    else w.step(dt);
+    w.render();
+    ctx.putImageData(new ImageData(new Uint8ClampedArray(w.memory.buffer, w.fb(), W * H * 4), W, H), 0, 0);
+    sound();
+    hud();
+    if (!$('app').classList.contains('nopanel')) {
+      drawScope();
+      if (++frameN % 4 === 0) panel();
+    }
+    requestAnimationFrame(tick);
+  }
+
+  play(0);
+  layout();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
