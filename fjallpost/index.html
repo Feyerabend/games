@@ -1,0 +1,573 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fjällpost</title>
+<style>
+:root {
+  --bg: #0c0f14;
+  --fg: #e4e8ee;
+  --dim: #8a94a3;
+  --panel: #12161d;
+  --rule: #252c38;
+  --accent: #ffcf5c;
+  --warn: #ff6a4a;
+  --ok: #6dff8a;
+}
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
+  font: 13px/1.45 ui-monospace, "SF Mono", Menlo, Consolas, monospace; overflow: hidden; }
+#app { display: grid; grid-template-columns: 1fr 340px; grid-template-rows: auto 1fr auto; height: 100%; }
+#app.nopanel { grid-template-columns: 1fr 0; }
+#top { grid-column: 1 / 3; display: flex; gap: 14px; align-items: center; padding: 7px 12px;
+  border-bottom: 1px solid var(--rule); background: var(--panel); flex-wrap: wrap; }
+#top .name { letter-spacing: .18em; }
+#view { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; background: #000; }
+#stage { position: relative; }
+canvas#c { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+.hud { position: absolute; pointer-events: none; text-shadow: 0 1px 2px #000, 0 0 6px #000; white-space: pre; }
+#stage { font-size: 13px; }
+#tl { left: .9em; top: .75em; font-size: 1.08em; line-height: 1.5; }
+#tl b { color: var(--accent); font-weight: 600; }
+#parcels { left: .9em; top: 4.3em; font-size: 1em; letter-spacing: 2px; color: #d9a066; }
+#parcels .gone { color: #4a4036; }
+#inst { right: 1.1em; bottom: .75em; text-align: right; line-height: 1.25; }
+#inst .v { font-size: 2.3em; font-weight: 700; }
+#inst .u { color: var(--dim); }
+.bar { display: block; height: .4em; background: #222; margin: .2em 0 0 auto; width: 10.5em; }
+.bar i { display: block; height: 100%; background: var(--accent); }
+#fuelbar i { background: #6fd0ff; }
+#mid { left: 0; right: 0; top: 30%; text-align: center; font-size: 1.7em; font-weight: 700; color: var(--accent); white-space: normal; padding: 0 20px; }
+#stall { left: 0; right: 0; top: 42%; text-align: center; font-size: 2em; font-weight: 800; color: var(--warn); letter-spacing: .2em; }
+#nav { left: 50%; top: .6em; transform: translateX(-50%); text-align: center; font-size: 1em; }
+#nav .arrow { display: inline-block; font-size: 1.7em; color: var(--accent); transition: none; }
+#nav .hdg { color: var(--dim); }
+#mini { position: absolute; right: 10px; top: 10px; pointer-events: none; opacity: .95; border: 1px solid rgba(0,0,0,.5); image-rendering: pixelated; }
+#sightbox { position: absolute; left: .9em; bottom: .75em; pointer-events: none; text-align: center; color: var(--dim); font-size: .85em; text-shadow: 0 1px 2px #000; }
+#sight { display: block; width: 9.5em; height: 9.5em; border-radius: 50%; border: 2px solid rgba(0,0,0,.6); }
+#err { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; padding: 24px; color: #ff8a5c; }
+#bottom { grid-column: 1 / 3; padding: 5px 12px; border-top: 1px solid var(--rule); background: var(--panel); color: var(--dim); }
+#panel { border-left: 1px solid var(--rule); background: var(--panel); overflow-y: auto; padding: 12px 14px 24px; }
+#app.nopanel #panel { display: none; }
+h1 { font-size: 15px; margin: 0 0 2px; letter-spacing: .08em; }
+h2 { font-size: 11px; margin: 16px 0 6px; color: var(--dim); letter-spacing: .12em; text-transform: uppercase; font-weight: 600; }
+.sub { color: var(--dim); margin: 0 0 6px; }
+label.t { display: flex; gap: 8px; align-items: baseline; padding: 2px 0; cursor: pointer; }
+input[type=radio], input[type=checkbox], input[type=range] { accent-color: var(--accent); }
+kbd { color: var(--accent); font: inherit; }
+table { border-collapse: collapse; width: 100%; }
+td { padding: 1px 0; }
+td.n { text-align: right; color: var(--accent); font-variant-numeric: tabular-nums; }
+button { background: #1b212b; color: var(--fg); border: 1px solid var(--rule); font: inherit; padding: 3px 8px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.on { border-color: var(--accent); color: var(--accent); }
+.row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.row input[type=number] { flex: 1; min-width: 0; background: #000; color: var(--fg); border: 1px solid var(--rule); font: inherit; padding: 3px 6px; }
+.row input[type=range] { flex: 1; }
+#gen { display: block; width: 100%; aspect-ratio: 1; image-rendering: pixelated; border: 1px solid var(--rule); background: #000; }
+#gencap { min-height: 3em; }
+details { border-top: 1px solid var(--rule); padding: 6px 0; }
+summary { cursor: pointer; }
+details p { color: #aab4c2; margin: 6px 0 2px; }
+@media (max-width: 900px) {
+  #app, #app.nopanel { grid-template-columns: 1fr; }
+  #panel { display: none; }
+  #top, #bottom { grid-column: 1; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top">
+    <span class="name">FJÄLLPOST</span>
+    <button id="restart"><kbd>R</kbd> restart</button>
+    <button id="newworld"><kbd>N</kbd> new world</button>
+    <label class="t"><input type="checkbox" id="cockpit"><span><kbd>C</kbd> cockpit</span></label>
+    <label class="t"><input type="checkbox" id="invert"><span><kbd>I</kbd> ↓ climbs</span></label>
+    <label class="t"><input type="checkbox" id="sound" checked><span><kbd>M</kbd> sound</span></label>
+  </div>
+  <div id="view">
+    <div id="stage">
+      <canvas id="c"></canvas>
+      <canvas id="mini" width="128" height="128"></canvas>
+      <div class="hud" id="tl"></div>
+      <div class="hud" id="parcels"></div>
+      <div class="hud" id="nav"></div>
+      <div class="hud" id="mid"></div>
+      <div class="hud" id="stall"></div>
+      <div class="hud" id="inst"></div>
+      <div id="sightbox"><canvas id="sight" width="120" height="120"></canvas>drop sight</div>
+    </div>
+    <div id="err"></div>
+  </div>
+  <aside id="panel">
+    <h1>Under the hood</h1>
+    <p class="sub">A world from one number, drawn as a height field column by column. C compiled to WebAssembly; every pixel is drawn by the C code. <kbd>?</kbd> hides this panel.</p>
+
+    <h2>World</h2>
+    <div class="row">
+      <input id="seed" type="number" min="0" max="999999" aria-label="World number">
+      <button id="load">Load</button>
+      <button id="rand">New</button>
+    </div>
+    <p class="sub" id="worldinfo"></p>
+
+    <h2>How the world was made</h2>
+    <canvas id="gen" width="128" height="128"></canvas>
+    <div class="row" style="margin-top:6px">
+      <button id="genplay">▶</button>
+      <input type="range" id="genk" min="0" max="10" value="10" aria-label="Stage">
+    </div>
+    <p class="sub" id="gencap"></p>
+
+    <h2>View</h2>
+    <label class="t"><input type="radio" name="vw" value="0" checked><span><kbd>0</kbd> normal</span></label>
+    <label class="t"><input type="radio" name="vw" value="1"><span><kbd>1</kbd> which mipmap each pixel came from</span></label>
+    <label class="t"><input type="radio" name="vw" value="2"><span><kbd>2</kbd> the depth buffer</span></label>
+    <label class="t"><input type="radio" name="vw" value="3"><span><kbd>3</kbd> rising and sinking air</span></label>
+    <div class="row" style="margin-top:6px"><button id="paint">▶ draw one frame slowly</button></div>
+    <p class="sub">Near to far: each step of depth adds a band across all 480 columns.</p>
+
+    <h2>This frame</h2>
+    <table>
+      <tr><td>depth steps</td><td class="n" id="steps"></td></tr>
+      <tr><td>height samples read</td><td class="n" id="samples"></td></tr>
+      <tr><td>columns finished early</td><td class="n" id="full"></td></tr>
+      <tr><td>ground / sky pixels</td><td class="n" id="px"></td></tr>
+      <tr><td>pixels from mip 0 / 1 / 2 / 3</td><td class="n" id="lv"></td></tr>
+      <tr><td>plane triangles / smoke puffs</td><td class="n" id="objs"></td></tr>
+      <tr><td>physics ticks this frame</td><td class="n" id="ticks"></td></tr>
+      <tr><td>wasm step + render</td><td class="n" id="ms"></td></tr>
+    </table>
+
+    <h2>The aeroplane</h2>
+    <table>
+      <tr><td>airspeed / over the ground</td><td class="n" id="spd"></td></tr>
+      <tr><td>flight path angle</td><td class="n" id="gam"></td></tr>
+      <tr><td>bank</td><td class="n" id="bank"></td></tr>
+      <tr><td>lift: needed / most possible</td><td class="n" id="lf"></td></tr>
+      <tr><td>air rising here</td><td class="n" id="lift"></td></tr>
+      <tr><td>wind</td><td class="n" id="wind"></td></tr>
+      <tr><td>a parcel now would fall for</td><td class="n" id="aim"></td></tr>
+    </table>
+
+    <h2>How it works</h2>
+    <details open><summary>Diamond-square</summary>
+      <p>Start with a coarse grid of random heights, 4 × 4 points. Then, level by level, set the centre of every square to the average of its corners plus a random nudge, and the middle of every edge to the average of its four neighbours plus a nudge. Each level halves the spacing and shrinks the nudge by a fixed ratio, so big shapes come first and detail last. Seven levels reach every 4 m cell. The grid wraps, so the world has no edge. Step through it above.</p>
+    </details>
+    <details><summary>Erosion</summary>
+      <p>Raw fractal terrain is too spiky. Squaring the heights flattens the valleys and steepens the tops. Then thermal erosion: wherever the drop to a neighbour is steeper than scree can lie, about 35°, part of the excess slides down. Fifty passes leave talus slopes and flat valley floors. Nothing is lost, it only moves.</p>
+    </details>
+    <details><summary>Flat ground for an airstrip and huts</summary>
+      <p>Hundreds of random places are scored: how much the ground varies under the strip, and whether hills rise faster than a light plane climbs beyond either end. The best is levelled with a soft edge. The huts go on the flattest ground found, spread apart.</p>
+    </details>
+    <details><summary>Shadows in one sweep</summary>
+      <p>The sun stands low in the west. Walking each row eastward, carry the height of the shadow line: it sinks by tan(elevation) per metre, and any ground that rises above it lifts it. Ground below the line is in shadow. One pass per row, not one ray per cell. Light and shadow are baked into the colours once.</p>
+    </details>
+    <details><summary>Drawing a height field</summary>
+      <p>March outward from the camera. At each depth the sample points across the view lie on one line; read the height under each, project it to a screen row, and fill the column from there down to where it was filled before. A number per column, <code>ybuf</code>, is all the hidden-surface removal there is. A column that reaches the top is done.</p>
+    </details>
+    <details><summary>Mipmaps</summary>
+      <p>Steps grow with distance. Far away one step covers several cells, and reading single cells there makes hills shimmer as you fly. So the map is kept at 512, 256, 128… cells per side, each an average of the one before, and each sample reads the copy whose cells match its footprint. View <kbd>1</kbd> colours them.</p>
+    </details>
+    <details><summary>Pitch and roll as a shear</summary>
+      <p>Pitch moves the horizon up and down; roll tilts it, one column at a time. Vertical lines stay vertical: it is a shear, not a rotation, and it is why such games kept the nose near level.</p>
+    </details>
+    <details><summary>Flying</summary>
+      <p>The plane is a point with a speed, a path angle and a bank. The wings give a force across the path; banking tilts it, and its sideways part turns the plane, at radius v²/(g·tan bank). Leave the stick alone and the wings hold the path level, even in a turn. They can give at most (v/v<sub>stall</sub>)² times the weight. Ask for more and the plane stalls: the path sags, and the nose drops until speed returns.</p>
+    </details>
+    <details><summary>Rising air</summary>
+      <p>Wind blowing up a slope has to rise with it: the vertical air speed is the wind times the slope along it, strongest close to the ground. On the lee side the air sinks. Fly the windward face of a ridge to climb for free; out of fuel, it is the only way up. View <kbd>3</kbd> shows it.</p>
+    </details>
+    <details><summary>Where the parcel lands</summary>
+      <p>A parcel keeps the plane's velocity, then falls with gravity and air drag, and the wind carries it. Every other tick the game drops an invisible copy and runs it to the ground with the same steps the real one will take. The ring is where it lands, exactly, if you let go now. It turns green over a hut.</p>
+    </details>
+
+    <h2>Keys</h2>
+    <table>
+      <tr><td>pitch / roll</td><td class="n">↑ ↓ / ← →</td></tr>
+      <tr><td>throttle</td><td class="n">W / S</td></tr>
+      <tr><td>brakes, on the ground</td><td class="n">S at idle</td></tr>
+      <tr><td>drop a parcel</td><td class="n">space</td></tr>
+      <tr><td>camera / restart / new world</td><td class="n">C / R / N</td></tr>
+      <tr><td>sound / pause / views</td><td class="n">M / P / 0–3</td></tr>
+    </table>
+  </aside>
+  <div id="bottom">W throttle up, ↑ to lift off at 90 km/h. Space drops a parcel: the ring shows where it will land. Land on the strip to refuel and reload.</div>
+</div>
+
+<!-- The module as base64 (built by make), so the page runs from file:// too. -->
+<script src="fjallpost.wasm.js"></script>
+<script>
+(async function () {
+  const $ = id => document.getElementById(id);
+  const canvas = $('c'), ctx = canvas.getContext('2d'), view = $('view'), mini = $('mini');
+
+  let w;
+  try {
+    let inst;
+    if (window.FJALLPOST_WASM) {
+      const bytes = Uint8Array.from(atob(window.FJALLPOST_WASM), c => c.charCodeAt(0));
+      inst = await WebAssembly.instantiate(bytes, {});
+    } else {
+      inst = await WebAssembly.instantiate(await (await fetch('fjallpost.wasm')).arrayBuffer(), {});
+    }
+    w = inst.instance.exports;
+    window.fjallpost = w; // the exports, for poking at from the console
+  } catch (e) {
+    $('err').style.display = 'flex';
+    $('err').textContent = 'Could not load the game module. Run "make" in this folder to build fjallpost.wasm and fjallpost.wasm.js.';
+    return;
+  }
+
+  const W = w.fbw(), H = w.fbh(), HZ = w.stat(23);
+  canvas.width = W;
+  canvas.height = H;
+  function layout() {
+    const s = Math.min(view.clientWidth / W, view.clientHeight / H);
+    const scale = s >= 1 ? Math.max(1, Math.floor(s * 2) / 2) : s;
+    canvas.style.width = W * scale + 'px';
+    canvas.style.height = H * scale + 'px';
+    const m = Math.round(Math.min(150, W * scale * 0.24));
+    $('stage').style.fontSize = Math.max(8, Math.min(14, 13 * scale / 1.5)) + 'px';
+    mini.style.width = mini.style.height = m + 'px';
+  }
+  new ResizeObserver(layout).observe(view);
+
+  const fmt = t => {
+    if (!t) return '–:––.––';
+    const s = t / HZ, m = Math.floor(s / 60), r = s - m * 60;
+    return m + ':' + (r < 10 ? '0' : '') + r.toFixed(2);
+  };
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+  };
+  const S = i => w.stat(i), Fs = i => w.fstat(i);
+
+  // ---- the world ----
+  let seed = 0, lastNewBest = 0;
+  function start(s) {
+    seed = (Math.abs(Math.floor(Number(s))) || 0) % 1000000;
+    $('seed').value = seed;
+    try { history.replaceState(null, '', '#' + seed); } catch (e) {}
+    w.init(seed);
+    w.cockpit($('cockpit').checked ? 1 : 0);
+    w.set_best(+(store.get('fjallpost-best-' + seed) || 0));
+    lastNewBest = S(6);
+    buildMap();
+    showStage(+$('genk').value);
+    $('worldinfo').textContent =
+      `2 km square, wrapping. Sea at ${Fs(20).toFixed(0)} m, snow from ${Fs(22).toFixed(0)} m, highest peak ${Fs(21).toFixed(0)} m. ` +
+      `Erosion moved ${(Fs(23) / 1e6).toFixed(1)} million m³ in ${S(25)} passes. ${S(26).toLocaleString('en')} of 262,144 cells in shadow. ` +
+      `${S(2)} huts. Wind ${Math.hypot(Fs(18), Fs(19)).toFixed(0)} m/s.`;
+  }
+  function restart() { w.restart(); lastNewBest = S(6); }
+  $('restart').onclick = e => { restart(); e.target.blur(); };
+  $('newworld').onclick = e => { start(Math.random() * 1e6); e.target.blur(); };
+  $('load').onclick = () => start($('seed').value);
+  $('rand').onclick = () => start(Math.random() * 1e6);
+  $('cockpit').onchange = () => { w.cockpit($('cockpit').checked ? 1 : 0); $('cockpit').blur(); };
+  $('invert').onchange = () => { store.set('fjallpost-invert', $('invert').checked ? '1' : '0'); sendInput(); $('invert').blur(); };
+  $('invert').checked = store.get('fjallpost-invert') === '1';
+
+  // ---- the generator's stages ----
+  const gen = $('gen'), gctx = gen.getContext('2d');
+  const CAPS = [
+    'The random grid: 4 × 4 heights, 512 m apart.',
+    'Diamond-square level 1: a point every 256 m.',
+    'Level 2: every 128 m.',
+    'Level 3: every 64 m.',
+    'Level 4: every 32 m.',
+    'Level 5: every 16 m.',
+    'Level 6: every 8 m.',
+    'Level 7: every 4 m, one per cell. Grey is height.',
+    'Shaped: heights squared, so valleys flatten and peaks steepen. Lit from the west.',
+    'Eroded to scree slopes; the airstrip and the huts levelled.',
+    'Coloured by height and slope, lit by a low sun, shadows swept. This is the map you fly.',
+  ];
+  function rgbaImage(ptr, n) {
+    const src = new Uint8ClampedArray(w.memory.buffer, ptr, n * n * 4);
+    const img = new ImageData(n, n);
+    // north up: the world's y grows northward, image rows grow down
+    for (let y = 0; y < n; y++) img.data.set(src.subarray((n - 1 - y) * n * 4, (n - y) * n * 4), y * n * 4);
+    return img;
+  }
+  function showStage(k) {
+    gctx.putImageData(rgbaImage(w.stage(k), 128), 0, 0);
+    $('gencap').textContent = `${k} / 10. ${CAPS[k]}`;
+  }
+  $('genk').oninput = () => showStage(+$('genk').value);
+  let genTimer = null;
+  $('genplay').onclick = () => {
+    clearInterval(genTimer);
+    let k = 0;
+    $('genk').value = 0; showStage(0);
+    genTimer = setInterval(() => {
+      k++;
+      if (k > 10) { clearInterval(genTimer); return; }
+      $('genk').value = k; showStage(k);
+    }, 700);
+  };
+
+  // ---- views ----
+  function setView(m) {
+    w.view(m);
+    document.querySelectorAll('input[name=vw]').forEach(r => r.checked = +r.value === m);
+  }
+  document.querySelectorAll('input[name=vw]').forEach(r => r.onchange = () => { setView(+r.value); r.blur(); });
+  let painting = null;
+  $('paint').onclick = () => {
+    clearInterval(painting);
+    w.pause(1);
+    let n = 0;
+    const total = S(14) + 5;
+    painting = setInterval(() => {
+      n += Math.max(1, Math.round(total / 120));
+      w.limit(n);
+      if (n >= total) { clearInterval(painting); painting = null; setTimeout(() => { w.limit(-1); w.pause(paused ? 1 : 0); }, 900); }
+    }, 30);
+  };
+
+  // ---- keys ----
+  const KEYS = { ArrowUp: 1, ArrowDown: 2, ArrowLeft: 4, ArrowRight: 8, KeyA: 4, KeyD: 8, KeyW: 16, KeyS: 32, Space: 64 };
+  const held = new Set();
+  let paused = false;
+  function sendInput() {
+    let b = 0;
+    held.forEach(k => b |= KEYS[k]);
+    if ($('invert').checked) b = (b & ~3) | ((b & 1) << 1) | ((b & 2) >> 1);
+    w.input(b);
+  }
+  addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT' && e.target.type === 'number') return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    audioOn();
+    if (e.code in KEYS) { held.add(e.code); sendInput(); e.preventDefault(); return; }
+    if (e.repeat) return;
+    const k = e.key.toLowerCase();
+    if (k === 'r') restart();
+    else if (k === 'n') start(Math.random() * 1e6);
+    else if (k === 'c') { $('cockpit').checked = !$('cockpit').checked; $('cockpit').onchange(); }
+    else if (k === 'i') { $('invert').checked = !$('invert').checked; $('invert').onchange(); }
+    else if (k === 'm') { $('sound').checked = !$('sound').checked; }
+    else if (k === 'p') { paused = !paused; w.pause(paused ? 1 : 0); }
+    else if (k === '?') { $('app').classList.toggle('nopanel'); setTimeout(layout, 0); }
+    else if (e.code.startsWith('Digit') && +e.code.slice(5) <= 3) setView(+e.code.slice(5));
+    else return;
+    e.preventDefault();
+  });
+  addEventListener('keyup', e => { if (held.delete(e.code)) sendInput(); });
+  addEventListener('blur', () => { held.clear(); sendInput(); });
+
+  // ---- sound: a propeller, the wind, a stall horn ----
+  let au = null;
+  function audioOn() {
+    if (au) { if (au.ctx.state === 'suspended') au.ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const ctx = new AC();
+    const master = ctx.createGain(); master.gain.value = 0.5; master.connect(ctx.destination);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 500; lp.Q.value = 2;
+    const eng = ctx.createGain(); eng.gain.value = 0; lp.connect(eng); eng.connect(master);
+    const o1 = ctx.createOscillator(); o1.type = 'sawtooth';
+    const o2 = ctx.createOscillator(); o2.type = 'square';
+    const g2 = ctx.createGain(); g2.gain.value = 0.35;
+    o1.connect(lp); o2.connect(g2); g2.connect(lp); o1.start(); o2.start();
+    const nb = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = nb.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const noise = ctx.createBufferSource(); noise.buffer = nb; noise.loop = true; noise.start();
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 700; bp.Q.value = 0.7;
+    const wind = ctx.createGain(); wind.gain.value = 0;
+    noise.connect(bp); bp.connect(wind); wind.connect(master);
+    const rum = ctx.createBiquadFilter(); rum.type = 'lowpass'; rum.frequency.value = 180;
+    const thump = ctx.createGain(); thump.gain.value = 0;
+    noise.connect(rum); rum.connect(thump); thump.connect(master);
+    const horn = ctx.createOscillator(); horn.type = 'square'; horn.frequency.value = 760;
+    const hg = ctx.createGain(); hg.gain.value = 0; horn.connect(hg); hg.connect(master); horn.start();
+    au = { ctx, o1, o2, eng, wind, bp, thump, hg, master };
+  }
+  function chime(freqs) {
+    if (!au || !$('sound').checked) return;
+    const t = au.ctx.currentTime;
+    freqs.forEach((f, i) => {
+      const o = au.ctx.createOscillator(), g = au.ctx.createGain();
+      o.type = 'triangle'; o.frequency.value = f;
+      g.gain.setValueAtTime(0, t + i * 0.12);
+      g.gain.linearRampToValueAtTime(0.18, t + i * 0.12 + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.12 + 0.6);
+      o.connect(g); g.connect(au.master); o.start(t + i * 0.12); o.stop(t + i * 0.12 + 0.7);
+    });
+  }
+  let lastCrash = 0, lastHits = 0, lastDrops = 0;
+  function sound() {
+    const crashes = S(7), hits = S(11), drops = S(10);
+    if (hits > lastHits) chime([660, 880, 1320]);
+    if (drops > lastDrops) chime([330]);
+    lastHits = hits; lastDrops = drops;
+    if (!au) { lastCrash = crashes; return; }
+    const t = au.ctx.currentTime, on = $('sound').checked && !paused;
+    au.master.gain.setTargetAtTime(on ? 0.5 : 0, t, 0.05);
+    const thr = Fs(8), v = Fs(0), running = S(0) !== 1 && !S(38);
+    const f = 28 + thr * 34 + v * 0.25;
+    au.o1.frequency.setTargetAtTime(f, t, 0.08);
+    au.o2.frequency.setTargetAtTime(f * 1.5, t, 0.08);
+    au.eng.gain.setTargetAtTime(running ? 0.05 + thr * 0.09 : 0, t, 0.1);
+    au.wind.gain.setTargetAtTime(Math.min(0.12, v * v / 40000), t, 0.1);
+    au.bp.frequency.setTargetAtTime(400 + v * 12, t, 0.1);
+    const stall = S(9) && !S(8);
+    au.hg.gain.setTargetAtTime(stall && (performance.now() % 300 < 160) ? 0.04 : 0, t, 0.01);
+    if (crashes !== lastCrash) {
+      lastCrash = crashes;
+      au.thump.gain.cancelScheduledValues(t);
+      au.thump.gain.setValueAtTime(1.6, t);
+      au.thump.gain.exponentialRampToValueAtTime(0.001, t + 1.2);
+    }
+  }
+
+  // ---- minimap: the 128 x 128 mipmap, north up ----
+  const mctx = mini.getContext('2d');
+  const base = document.createElement('canvas'); base.width = base.height = 128;
+  function buildMap() { base.getContext('2d').putImageData(rgbaImage(w.map(), 128), 0, 0); }
+  const toMap = (x, y) => [x / 16, 128 - y / 16];
+  function drawMini() {
+    mctx.drawImage(base, 0, 0);
+    const [rx, ry] = toMap(Fs(26), Fs(27));
+    mctx.fillStyle = '#fff'; mctx.fillRect(rx, ry - 0.5, 14, 1.5);
+    const huts = new Float32Array(w.memory.buffer, w.p_huts(), 24);
+    for (let i = 0; i < S(2); i++) {
+      const [x, y] = toMap(huts[3 * i], huts[3 * i + 1]);
+      mctx.fillStyle = huts[3 * i + 2] ? '#6dff8a' : '#ff7a1a';
+      mctx.fillRect(x - 2, y - 2, 4, 4);
+      mctx.strokeStyle = '#000'; mctx.lineWidth = 1; mctx.strokeRect(x - 2.5, y - 2.5, 5, 5);
+    }
+    if (S(12) && !S(8) && S(3)) {
+      const [ax, ay] = toMap(Fs(14), Fs(15));
+      mctx.strokeStyle = '#fff'; mctx.beginPath(); mctx.arc(ax, ay, 2.5, 0, 7); mctx.stroke();
+    }
+    const [px, py] = toMap(Fs(12), Fs(13)), a = Fs(4);
+    mctx.save(); mctx.translate(px, py); mctx.rotate(-a);
+    mctx.fillStyle = '#ffcf5c'; mctx.strokeStyle = '#000';
+    mctx.beginPath(); mctx.moveTo(5, 0); mctx.lineTo(-4, -3.5); mctx.lineTo(-2, 0); mctx.lineTo(-4, 3.5); mctx.closePath();
+    mctx.fill(); mctx.stroke(); mctx.restore();
+  }
+
+  // ---- the drop sight: straight down round where a parcel would land,
+  // read pixel by pixel from the 512 x 512 colour map, heading up ----
+  const sight = $('sight'), sctx = sight.getContext('2d');
+  const simg = new ImageData(120, 120), s32 = new Uint32Array(simg.data.buffer);
+  const MPP = 1.25;   // metres per pixel
+  function drawSight() {
+    const show = !S(8) && S(12) && S(3) > 0 && S(0) === 0;
+    $('sightbox').style.display = show ? '' : 'none';
+    if (!show) return;
+    const cm = new Uint32Array(w.memory.buffer, w.cmap(), 512 * 512);
+    const ax = Fs(14), ay = Fs(15), psi = Fs(4), fx = Math.cos(psi), fy = Math.sin(psi);
+    for (let v = 0; v < 120; v++)
+      for (let u = 0; u < 120; u++) {
+        const f = (60 - v) * MPP, r = (u - 60) * MPP;
+        const x = ax + fx * f + fy * r, y = ay + fy * f - fx * r;
+        s32[v * 120 + u] = cm[((Math.floor(y / 4) & 511) << 9) | (Math.floor(x / 4) & 511)];
+      }
+    sctx.putImageData(simg, 0, 0);
+    const toS = (x, y) => {
+      let dx = x - ax, dy = y - ay;
+      dx -= 2048 * Math.round(dx / 2048); dy -= 2048 * Math.round(dy / 2048);
+      return [60 + (dx * fy - dy * fx) / MPP, 60 - (dx * fx + dy * fy) / MPP];
+    };
+    const huts = new Float32Array(w.memory.buffer, w.p_huts(), 24);
+    for (let i = 0; i < S(2); i++) {
+      const [x, y] = toS(huts[3 * i], huts[3 * i + 1]);
+      if (x < -10 || x > 130 || y < -10 || y > 130) continue;
+      sctx.fillStyle = huts[3 * i + 2] ? '#6dff8a' : '#ff7a1a';
+      sctx.strokeStyle = '#000';
+      sctx.fillRect(x - 4, y - 4, 8, 8); sctx.strokeRect(x - 4.5, y - 4.5, 9, 9);
+    }
+    const hit = S(13) >= 0 && Fs(16) < 25;
+    sctx.strokeStyle = hit ? '#6dff8a' : '#fff'; sctx.lineWidth = 1.5;
+    sctx.beginPath(); sctx.arc(60, 60, 25 / MPP, 0, 7); sctx.stroke();
+    sctx.beginPath(); sctx.moveTo(54, 60); sctx.lineTo(66, 60); sctx.moveTo(60, 54); sctx.lineTo(60, 66); sctx.stroke();
+    sctx.fillStyle = '#ffcf5c'; sctx.beginPath(); sctx.moveTo(60, 2); sctx.lineTo(55, 11); sctx.lineTo(65, 11); sctx.fill();
+  }
+
+  // ---- HUD ----
+  const dec = new TextDecoder();
+  function cstr(ptr) {
+    const m = new Uint8Array(w.memory.buffer, ptr, 64);
+    let n = 0;
+    while (n < 64 && m[n]) n++;
+    return dec.decode(m.subarray(0, n));
+  }
+  let ms = 0;
+  const deg = r => r * 180 / Math.PI;
+  function hud() {
+    const state = S(0);
+    $('tl').innerHTML = `POST <b>${S(1)}/${S(2)}</b>   TIME <b>${fmt(S(4))}</b>\nBEST ${fmt(S(5))}` +
+      (state === 2 ? '   <b>done</b>' : '');
+    let p = '';
+    for (let i = 0; i < S(39); i++) p += i < S(3) ? '▮' : '<span class="gone">▮</span>';
+    $('parcels').innerHTML = p;
+    const msg = cstr(w.msg());
+    $('mid').textContent = msg;
+    $('stall').textContent = S(9) && !S(8) && state === 0 ? 'STALL' : '';
+    // where to: the nearest hut still waiting, or home
+    const rel = Fs(31), dist = S(1) < S(2) ? Fs(30) : Fs(32);
+    const hdg = ((90 - deg(Fs(4))) % 360 + 360) % 360;
+    $('nav').innerHTML = `<span class="arrow" style="transform: rotate(${-rel}rad)">▲</span>\n` +
+      `${S(1) < S(2) ? 'hut' : 'home'} ${dist >= 1000 ? (dist / 1000).toFixed(1) + ' km' : Math.round(dist / 10) * 10 + ' m'}\n` +
+      `<span class="hdg">heading ${String(Math.round(hdg)).padStart(3, '0')}°</span>`;
+    const vz = Fs(11), agl = Fs(2);
+    $('inst').innerHTML =
+      `<span class="v">${Math.round(Fs(0) * 3.6)}</span> <span class="u">km/h</span>\n` +
+      `<span class="v">${Math.round(agl)}</span> <span class="u">m above ground</span>\n` +
+      `<span class="u">climb</span> ${vz >= 0 ? '+' : '−'}${Math.abs(vz).toFixed(1)} <span class="u">m/s</span>\n` +
+      `<span class="u">throttle</span><span class="bar"><i style="width:${Fs(8) * 100}%"></i></span>` +
+      `<span class="u">fuel</span><span class="bar" id="fuelbar"><i style="width:${Fs(9) * 100}%"></i></span>`;
+  }
+  function panel() {
+    $('steps').textContent = S(14);
+    $('samples').textContent = S(15).toLocaleString('en');
+    $('full').textContent = `${S(16)} of ${W}`;
+    $('px').textContent = `${S(17).toLocaleString('en')} / ${S(18).toLocaleString('en')}`;
+    $('lv').textContent = [32, 33, 34, 35].map(i => Math.round(S(i) / (W * H) * 100) + '%').join(' / ');
+    $('objs').textContent = `${S(19)} / ${S(20)}`;
+    $('ticks').textContent = S(21);
+    $('ms').textContent = ms.toFixed(2) + ' ms';
+    $('spd').textContent = `${Math.round(Fs(0) * 3.6)} / ${Math.round(Fs(29) * 3.6)} km/h`;
+    $('gam').textContent = deg(Fs(3)).toFixed(1) + '°';
+    $('bank').textContent = deg(Fs(5)).toFixed(0) + '°' + (Math.abs(Fs(5)) > 0.05 ? `, turning at r ${Math.round(Fs(0) ** 2 / 9.81 / Math.abs(Math.tan(Fs(5))))} m` : '');
+    $('lf').textContent = `${Fs(6).toFixed(2)} g / ${Fs(7).toFixed(2)} g`;
+    const l = Fs(10);
+    $('lift').textContent = (l >= 0 ? '+' : '−') + Math.abs(l).toFixed(1) + ' m/s';
+    const wx = Fs(18), wy = Fs(19), from = ((270 - deg(Math.atan2(wy, wx))) % 360 + 360) % 360;
+    $('wind').textContent = `${Math.hypot(wx, wy).toFixed(1)} m/s from ${String(Math.round(from)).padStart(3, '0')}°`;
+    $('aim').textContent = S(8) ? 'on the ground' : `${Fs(17).toFixed(1)} s, ${S(27)} steps`;
+  }
+
+  // ---- loop ----
+  let last = performance.now(), frame = 0;
+  function tick(now) {
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    const t0 = performance.now();
+    w.step(dt);
+    w.render();
+    ms = ms * 0.9 + (performance.now() - t0) * 0.1;
+    ctx.putImageData(new ImageData(new Uint8ClampedArray(w.memory.buffer, w.fb(), W * H * 4), W, H), 0, 0);
+    const nb = S(6);
+    if (nb !== lastNewBest) { lastNewBest = nb; store.set('fjallpost-best-' + seed, String(S(5))); }
+    sound();
+    hud();
+    drawMini();
+    drawSight();
+    if (++frame % 6 === 0) panel();
+    requestAnimationFrame(tick);
+  }
+
+  start(location.hash.length > 1 ? location.hash.slice(1) : 1984);
+  layout();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
