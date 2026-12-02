@@ -37,7 +37,7 @@
 
   const head = document.createElement('div');
   head.className = 'bar';
-  head.innerHTML = `<a href="../index.html">Games, 1979–1989</a><span>·</span><span>${CHAPTERS[i][0]}</span>` +
+  head.innerHTML = `<a href="../index.html">Small Machines</a><span>·</span><span>${CHAPTERS[i][0]}</span>` +
     `<span class="sp"></span><a href="../index.html#contents">contents</a><button type="button" id="theme" aria-label="Switch light and dark">◐</button>`;
   document.body.prepend(head);
   head.querySelector('#theme').onclick = () => {
@@ -55,7 +55,7 @@
     (prev ? `<a href="${prev[1]}"><small>← previous</small>${prev[2]}</a>` : `<a href="../index.html"><small>← back to</small>Contents</a>`) +
     (next ? `<a class="next" href="${next[1]}"><small>next →</small>${next[2]}</a>` : `<a class="next" href="../index.html"><small>back to →</small>Contents</a>`);
   document.body.append(nav);
-  document.title = CHAPTERS[i][2] + ' · Games, 1979–1989';
+  document.title = CHAPTERS[i][2] + ' · Small Machines';
 })();
 
 // Figures read their colours from the stylesheet, so they follow the theme.

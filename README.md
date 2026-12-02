@@ -1,6 +1,6 @@
 # Games
 
-New games built with the techniques of early-1980s games, each one small
+New games built with the techniques of early video games, each one small
 enough to read. They are not copies of the classics: the mechanics and the
 methods are the inheritance, while the names, shapes and rules are new.
 
@@ -18,7 +18,7 @@ methods are the inheritance, while the names, shapes and rules are new.
 | [Stollgång](stollgang/) | roguelike: BSP rooms and cellular-automaton caves shown stage by stage, recursive shadowcasting, Dijkstra maps for chasing, fleeing and exploring | C → WebAssembly |
 
 [`https://feyerabend.github.io/games/index.html`](https://feyerabend.github.io/games/index.html)
-opens a book about the decade, in [`book/`](book/):
+opens *Small Machines*, the book about where these methods came from, in [`book/`](book/):
 five chapters of history (before, the machines, society, Sweden, after),
 ten on the technology, with figures to play with, and a timeline. It
 opens from disk like the games.
