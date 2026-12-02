@@ -8,6 +8,7 @@
     ['Part I · History', 'sweden.html', 'A Swedish view'],
     ['Part I · History', 'after.html', 'After: 1990 to now'],
     ['Part II · Technology', 'counters.html', 'Games without a program'],
+    ['Part II · Technology', 'shifter.html', 'A processor in the arcade'],
     ['Part II · Technology', 'beam.html', 'Racing the beam'],
     ['Part II · Technology', 'vector.html', 'The vector beam'],
     ['Part II · Technology', 'small.html', 'Working small'],

@@ -8,7 +8,7 @@
 </head>
 <body>
 <main>
-<p class="kicker">Chapter 7 · Schakt</p>
+<p class="kicker">Chapter 8 · Schakt</p>
 <h1>Racing the beam</h1>
 <p class="dek">In 1977 a games console got a processor, but almost no memory and none for the picture. The program had to hand the television each line just before the beam drew it, and count every cycle to be on time.</p>
 
@@ -18,7 +18,7 @@
 
 <h2>The limit: 128 bytes</h2>
 <p>The VCS had a processor, the MOS 6507, a cut-down 6502 running at about 1.19 million cycles a second. It had 128 bytes of RAM, in a chip that also read the joysticks and kept a timer. A cartridge held 2 or 4 kilobytes of ROM: the program and all its pictures.</p>
-<p>128 bytes is not enough to store even one line of a picture at any useful size. A frame buffer, as in <a href="counters.html">Chapter 6</a>, was out of the question. So the VCS kept the method of the logic boards, a picture made at the instant the beam needs it, and added a processor to decide what the beam should be told.</p>
+<p>128 bytes is not enough to store even one line of a picture at any useful size. A picture memory, as in the arcade boards of <a href="shifter.html">Chapter 7</a>, was out of the question. So the VCS kept the method of the logic boards, a picture made at the instant the beam needs it, and added a processor to decide what the beam should be told.</p>
 
 <h2>A picture made of registers</h2>
 <p>The video chip, the TIA, has no memory for a picture. It has a few dozen <em>registers</em>, small stores the program can write. As the beam sweeps, the chip turns whatever they hold at that instant into colour. Some of them:</p>
@@ -41,7 +41,7 @@
     <span id="rcv"></span>
     <label><input type="checkbox" id="rmir"> no mid-line writes: mirror</label>
   </div>
-  <figcaption><b>Figure 7.1.</b> A shaft of 20 lines and the one line all of them are drawn by. The left wall's bits are written before the line starts; the right wall's go into the same three registers mid-line, 6 cycles apart. The shaded bands below are the windows: each write must land inside its own. Slide the first write earlier and the beam has not finished the left half; later and it has already started the right. Only cycles 38 to 48 work for all three, eleven cycles of slack in seventy-six. Bright: rock drawn where the ROM has none; dark red: rock missing.</figcaption>
+  <figcaption><b>Figure 8.1.</b> A shaft of 20 lines and the one line all of them are drawn by. The left wall's bits are written before the line starts; the right wall's go into the same three registers mid-line, 6 cycles apart. The shaded bands below are the windows: each write must land inside its own. Slide the first write earlier and the beam has not finished the left half; later and it has already started the right. Only cycles 38 to 48 work for all three, eleven cycles of slack in seventy-six. Bright: rock drawn where the ROM has none; dark red: rock missing.</figcaption>
 </figure>
 
 <h2>Every cycle counted</h2>
@@ -80,7 +80,7 @@ wait:   dex             ; 2 cycles
     <label>place the sprite at pixel <input type="range" id="px" min="20" max="148" value="77"></label>
     <span id="pxv"></span>
   </div>
-  <figcaption><b>Figure 7.2.</b> Placing a sprite by waiting. The loop runs some turns of 5 cycles, then the strobe lands; the sprite starts there, at one of the coarse positions 15 pixels apart (the ticks). On the next line the fine move shifts it the rest of the way, between −8 and +7 pixels. The numbers are Schakt's: the loop starts 23 cycles into the line.</figcaption>
+  <figcaption><b>Figure 8.2.</b> Placing a sprite by waiting. The loop runs some turns of 5 cycles, then the strobe lands; the sprite starts there, at one of the coarse positions 15 pixels apart (the ticks). On the next line the fine move shifts it the rest of the way, between −8 and +7 pixels. The numbers are Schakt's: the loop starts 23 cycles into the line.</figcaption>
 </figure>
 
 <p>With only two players, a game that wants more objects reuses them. As the beam goes down the screen, the program moves player 1 between bands: here it is a bat, a few dozen lines lower the same sprite is a gem somewhere else. Moving it costs a line or two, with no time left for the walls, so the bands are separated by gaps. Games that wanted more objects on the same line than the chip had sprites drew them on alternate frames, and they <em>flickered</em>.</p>
@@ -95,12 +95,12 @@ wait:   dex             ; 2 cycles
 <div class="play"><b>SCHAKT</b><span>View 5 shows every write on the clock where it landed. Then try the experiments: skip the mid-line writes, fetch too early, add two instructions, stop moving the sprite.</span><a class="go" href="../schakt/">play ▸</a></div>
 
 <h2>After</h2>
-<p>Racing the beam was the price of cheap memory, and memory got cheaper. The Atari 400 and 800 computers of 1979 gave their video chip a little processor of its own, which read a <em>display list</em> from memory and fed the beam without the main program's help. Consoles of the 1980s, like the NES of 1983, kept the picture as tiles in their own video memory, as in <a href="tiles.html">Chapter 14</a>, so the program only had to change what changed.</p>
+<p>Racing the beam was the price of cheap memory, and memory got cheaper. The Atari 400 and 800 computers of 1979 gave their video chip a little processor of its own, which read a <em>display list</em> from memory and fed the beam without the main program's help. Consoles of the 1980s, like the NES of 1983, kept the picture as tiles in their own video memory, as in <a href="tiles.html">Chapter 15</a>, so the program only had to change what changed.</p>
 <p>But the habit did not die. Programmers on the Commodore 64 asked the chip to interrupt them at a chosen line and changed colours or sprites there, so one screen could show more than the chip was built for. Demo-makers raced the beam on these machines for decades. And the lesson stays: when the hardware is slow, the shape of the program follows the shape of the screen.</p>
 </main>
 <script src="book.js"></script>
 <script>
-// Figure 7.1: the right wall's writes, and their windows
+// Figure 8.1: the right wall's writes, and their windows
 (function () {
   const cv = document.getElementById('race'), W = 640, H = 350;
   const ctx = figCanvas(cv, W, H);
@@ -178,7 +178,7 @@ wait:   dex             ; 2 cycles
   draw();
 })();
 
-// Figure 7.2: a loop that waits, a strobe, a fine move
+// Figure 8.2: a loop that waits, a strobe, a fine move
 (function () {
   const cv = document.getElementById('pos'), W = 640, H = 250;
   const ctx = figCanvas(cv, W, H);

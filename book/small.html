@@ -8,7 +8,7 @@
 </head>
 <body>
 <main>
-<p class="kicker">Chapter 9</p>
+<p class="kicker">Chapter 10</p>
 <h1>Working small</h1>
 <p class="dek">Before any particular trick, the 1980s programmer worked with a few general ones: whole numbers instead of decimals, tables instead of formulas, and a steady beat of time. Every game in this book still uses them.</p>
 
@@ -23,7 +23,7 @@
 <figure>
   <div class="box"><canvas id="fx"></canvas></div>
   <div class="ctl"><label>speed <input type="range" id="fxv" min="5" max="200" value="77"></label><span id="fxl"></span></div>
-  <figcaption><b>Figure 9.1.</b> Two runners, each told to move at the same speed. The top one stores its position as a whole number of pixels and rounds its speed to a whole pixel, so it either stands still or runs too fast. The middle one counts in 1/256 of a pixel and moves at the right average speed, stepping a whole pixel when the hidden fraction overflows. The bar below them shows the middle runner's hidden fraction filling up. Drag the slider to change the speed.</figcaption>
+  <figcaption><b>Figure 10.1.</b> Two runners, each told to move at the same speed. The top one stores its position as a whole number of pixels and rounds its speed to a whole pixel, so it either stands still or runs too fast. The middle one counts in 1/256 of a pixel and moves at the right average speed, stepping a whole pixel when the hidden fraction overflows. The bar below them shows the middle runner's hidden fraction filling up. Drag the slider to change the speed.</figcaption>
 </figure>
 
 <p><a href="../taklopp/">Taklopp</a> keeps every position and speed in 1/256 pixel, and its panel shows them in hexadecimal, where the last two digits are the fraction. <a href="../serpentin/">Serpentin</a> scales its roadside sprites by stepping through the source image in 16.16 fixed point: 16 bits of whole number and 16 of fraction.</p>
@@ -31,7 +31,7 @@
 
 <h2>Tables instead of formulas</h2>
 <p>A sine costs many multiplications to compute. A table of 256 sines costs 256 bytes, and looking one up costs a few cycles. 1980s games were full of such tables: sines and cosines for rotation, squares for multiplication, screen row addresses so that finding a pixel did not need a multiply, and pre-shifted copies of sprites so they could be drawn at any pixel position without shifting each byte as they went.</p>
-<p>The trade is always memory against time. On a machine with 64 KB the programmer had to choose which tables were worth their bytes. Sometimes the best trade was to avoid the formula altogether. <a href="lines.html">Chapter 10</a> shows how a spaceship can be turned without any sine at all.</p>
+<p>The trade is always memory against time. On a machine with 64 KB the programmer had to choose which tables were worth their bytes. Sometimes the best trade was to avoid the formula altogether. <a href="lines.html">Chapter 11</a> shows how a spaceship can be turned without any sine at all.</p>
 
 <h2>Compute, don't store</h2>
 <p>The opposite trade is just as important: when memory is short and the processor has spare time, regenerate data instead of keeping it. A random-number generator started from the same <em>seed</em> always produces the same sequence. So a level, a planet or a galaxy can be stored as a single number and rebuilt whenever it is needed. Elite's 2,048 planets took no more space than their generator. The games of the 1980s in this book build their worlds this way: a dungeon from a mine number, a track from a road number, a landscape from a world number, a street from a street number.</p>
@@ -49,7 +49,7 @@ x ^= x &lt;&lt; 5;      /* x is the next random number */</code></pre>
 <figure>
   <div class="box"><canvas id="ts"></canvas></div>
   <div class="ctl"><label>screen rate <input type="range" id="tsr" min="30" max="144" value="75"></label><span id="tsl"></span><button type="button" id="tsj">add a hiccup</button></div>
-  <figcaption><b>Figure 9.2.</b> The fixed timestep. Top row: screen frames, arriving at whatever rate the display runs, with an occasional hiccup. Middle row: simulation ticks at exactly 60 a second. Each frame runs the ticks that have come due (lines) and draws between the last two. Bottom: the accumulator, the time owed to the simulation, which never reaches a full tick after a frame.</figcaption>
+  <figcaption><b>Figure 10.2.</b> The fixed timestep. Top row: screen frames, arriving at whatever rate the display runs, with an occasional hiccup. Middle row: simulation ticks at exactly 60 a second. Each frame runs the ticks that have come due (lines) and draws between the last two. Bottom: the accumulator, the time owed to the simulation, which never reaches a full tick after a frame.</figcaption>
 </figure>
 
 <p>With a fixed timestep the simulation is a pure function: the same state and the same input give the same next state, always. That makes two features almost free. A <em>ghost</em> or a replay is just the list of inputs, one per tick: Serpentin stores a lap as one byte a tick. A <em>proof</em> is a search over inputs: Taklopp's level generator plays each street with the real physics before you see it.</p>

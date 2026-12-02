@@ -8,7 +8,7 @@
 </head>
 <body>
 <main>
-<p class="kicker">Chapter 8 · Bogser</p>
+<p class="kicker">Chapter 9 · Bogser</p>
 <h1>The vector beam</h1>
 <p class="dek">Some arcade screens had no lines and no pixels. Their beam went only where there was something to draw, in straight strokes, like a pen. The program did not draw a picture; it wrote the pen a list of moves.</p>
 
@@ -17,7 +17,7 @@
 <p>In the arcades this idea returned as the <em>vector</em> monitor. Cinematronics' <em>Space Wars</em> of 1977 used one. Atari followed in 1979 with <em>Lunar Lander</em> and then <em>Asteroids</em>, whose rocks and ship were thin, bright lines on a black glass that no television could match. <em>Battlezone</em> (1980), <em>Tempest</em> (1981) and <em>Star Wars</em> (1983) used the same kind of screen, and in 1982 the Vectrex brought one into the home, built into the console.</p>
 
 <h2>The limit: time, not memory</h2>
-<p>A vector screen solves the problem of <a href="counters.html">Chapter 6</a> and <a href="beam.html">Chapter 7</a> in another way. There is still no picture memory. But the beam is not tied to a fixed sweep, so dark parts of the screen cost nothing. Only what is drawn costs, and what it costs is <em>time</em>: the beam moves at a limited speed, so a long line takes longer than a short one. Moving the beam with its light off, from the end of one shape to the start of the next, takes time as well.</p>
+<p>A vector screen solves the problem of <a href="counters.html">Chapter 6</a> and <a href="beam.html">Chapter 8</a> in another way. There is still no picture memory. But the beam is not tied to a fixed sweep, so dark parts of the screen cost nothing. Only what is drawn costs, and what it costs is <em>time</em>: the beam moves at a limited speed, so a long line takes longer than a short one. Moving the beam with its light off, from the end of one shape to the start of the next, takes time as well.</p>
 <p>The phosphor on the glass glows only for a short while after the beam has passed. So the whole picture must be drawn again and again, many times a second. If there is too much to draw, the beam cannot get round in time, and the picture flickers.</p>
 
 <h2>The display list</h2>
@@ -40,7 +40,7 @@ HALT</code></pre>
     <label>speed <input type="range" id="vsp" min="0" max="100" value="35"></label>
     <label><input type="checkbox" id="vdark" checked> show the dark moves</label>
   </div>
-  <figcaption><b>Figure 8.1.</b> A display list and the beam running it. The list on the right jumps, draws, calls a ROM symbol twice (a pod), and halts; the highlighted instruction is the one the beam is on. Dark moves are the dashed red lines: the beam travels them with its light off, and they take time all the same. The glow fades behind the beam, as the phosphor does.</figcaption>
+  <figcaption><b>Figure 9.1.</b> A display list and the beam running it. The list on the right jumps, draws, calls a ROM symbol twice (a pod), and halts; the highlighted instruction is the one the beam is on. Dark moves are the dashed red lines: the beam travels them with its light off, and they take time all the same. The glow fades behind the beam, as the phosphor does.</figcaption>
 </figure>
 
 <h2>Beam time</h2>
@@ -54,7 +54,7 @@ HALT</code></pre>
     <label><input type="checkbox" id="tsort" checked> nearest next</label>
     <label>phosphor <select id="ttau"><option value="1">1 ms</option><option value="5" selected>5 ms</option><option value="40">40 ms</option></select></label>
   </div>
-  <figcaption><b>Figure 8.2.</b> Above: a screen of rocks and the path of the beam through them. In the middle, the time it takes, lit lines and dark moves, against a sixtieth of a second. Below: the light from one point of a line over a tenth of a second. The beam strikes it once per refresh, and the phosphor fades in between. Add rocks or turn off the nearest-next order until the drawing takes more than a sixtieth: the refresh drops to 30 a second, and with a fast phosphor the light falls nearly to nothing between strikes.</figcaption>
+  <figcaption><b>Figure 9.2.</b> Above: a screen of rocks and the path of the beam through them. In the middle, the time it takes, lit lines and dark moves, against a sixtieth of a second. Below: the light from one point of a line over a tenth of a second. The beam strikes it once per refresh, and the phosphor fades in between. Add rocks or turn off the nearest-next order until the drawing takes more than a sixtieth: the refresh drops to 30 a second, and with a fast phosphor the light falls nearly to nothing between strikes.</figcaption>
 </figure>
 
 <h2>Phosphor</h2>
@@ -70,11 +70,11 @@ HALT</code></pre>
 
 <h2>After</h2>
 <p>Vector monitors were expensive, hard to keep in tune and could not fill an area with colour. By the mid-1980s raster screens with enough memory for a whole picture had overtaken them, and the last big vector arcade games appeared around 1983. The Vectrex left the shops in 1984.</p>
-<p>The way of drawing did not go away. Home computers drew 3D as lines on their pixel screens, with a fast line routine in place of the beam, as in <a href="lines.html">Chapter 10</a>. And the display list lived on: today's graphics chips are also fed lists of commands, written by one processor and carried out by another, while the first is already preparing the next.</p>
+<p>The way of drawing did not go away. Home computers drew 3D as lines on their pixel screens, with a fast line routine in place of the beam, as in <a href="lines.html">Chapter 11</a>. And the display list lived on: today's graphics chips are also fed lists of commands, written by one processor and carried out by another, while the first is already preparing the next.</p>
 </main>
 <script src="book.js"></script>
 <script>
-// Figure 8.1: a display list, run by a beam
+// Figure 9.1: a display list, run by a beam
 (function () {
   const cv = document.getElementById('vlist'), W = 640, H = 300;
   const ctx = figCanvas(cv, W, H);
@@ -171,7 +171,7 @@ HALT</code></pre>
   requestAnimationFrame(frame);
 })();
 
-// Figure 8.2: beam time, the refresh, and the phosphor's light
+// Figure 9.2: beam time, the refresh, and the phosphor's light
 (function () {
   const cv = document.getElementById('vtime'), W = 640, H = 420;
   const ctx = figCanvas(cv, W, H);

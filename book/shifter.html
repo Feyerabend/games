@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A processor in the arcade</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<p class="kicker">Chapter 7 · Snöborg</p>
+<h1>A processor in the arcade</h1>
+<p class="dek">In 1975 a game cabinet got a microprocessor and a memory that held the whole picture, one bit a pixel. Now a game could be a program and its world could be bits. But the processor was slow, and putting a figure where it belonged cost more than anyone expected.</p>
+
+<h2>A western, rewired, 1975</h2>
+<p>Taito's <em>Western Gun</em>, designed by Tomohiro Nishikado, was a duel between two cowboys, with a cactus and a wagon between them to hide behind. Like the games of <a href="counters.html">Chapter 6</a> it was a board of logic chips. When Midway took it to America as <em>Gun Fight</em>, its engineers rebuilt it around an Intel 8080 microprocessor. It is usually counted as the first arcade video game with a microprocessor. The rules were now a program in read-only memory, and the picture lay in a block of RAM, one bit for every pixel. The beam read that memory as it swept, and whatever was in it was on the screen.</p>
+<p>That changed what a game could be. The cactus in <em>Gun Fight</em> was not a fixed shape any more but bits, and a bullet that hit it cleared some of them. Three years later Taito's <em>Space Invaders</em> (<a href="before.html">Chapter 1</a>) ran on a board of the same kind, and its shields crumbled the same way, shot by shot.</p>
+
+<h2>The limit: a slow processor and a big picture</h2>
+<p>The 8080 ran at about two million cycles a second. A frame lasts a sixtieth of a second, so a program had some 33,000 cycles to do everything in it. The picture held 256 × 224 pixels, eight to a byte: 7 kilobytes. Simply writing every byte once would take two frames or more. So a game never draws the whole screen. It changes only what moves: it rubs a figure out where it was and draws it where it is, and leaves everything else as it stands. The picture memory remembers the rest.</p>
+
+<h2>Eight pixels in a byte</h2>
+<p>A byte holds eight pixels side by side. A figure 16 pixels wide is two bytes a row. If it stands on a byte boundary, drawing it is just copying the bytes. But a figure that moves one pixel at a time is usually somewhere in between, and then every byte of it must be shifted and spread over two bytes of the screen, and the bits pushed out of one byte carried into the next.</p>
+<p>The 8080 shifts one bit per instruction. Shifting a pair of bytes by five bits is a small loop run five times, around 200 cycles for one byte of the figure. A figure would cost more the further it stood from a byte boundary, and a few of them would eat the frame.</p>
+<p>The board had an answer of its own, a few chips beside the processor: a <em>shift register</em>. The program writes the amount, writes two bytes one after the other, and reads back the eight bits that straddle them, already shifted. It is two port instructions a byte, whatever the shift. Programmers without such a chip, on the home computers that followed, often kept eight copies of each figure in memory, each one shifted a pixel further, and copied the right one: fast, at the price of eight times the memory.</p>
+
+<figure>
+  <div class="box"><canvas id="shift"></canvas></div>
+  <div class="ctl">
+    <label>x <input type="range" id="sx" min="0" max="23" value="5"></label>
+    <label><input type="radio" name="sm" value="0" checked> shifter</label>
+    <label><input type="radio" name="sm" value="1"> software</label>
+    <label><input type="radio" name="sm" value="2"> eight copies</label>
+  </div>
+  <figcaption><b>Figure 7.1.</b> A figure two bytes wide placed at pixel <i>x</i> in a screen of bytes. The heavy lines are byte boundaries. Below, one row as the shift register sees it: two bytes in, a window of eight bits out. The cycles for the whole figure, sixteen rows, are counted for the method you choose. The shifter costs the same at every <i>x</i>; software costs nothing extra on a boundary and most at seven bits past it; the copies are cheapest but take eight times the ROM.</figcaption>
+</figure>
+
+<h2>The picture is the world</h2>
+<p>With the picture in memory, the game can read it back. Nothing else needs to remember where the walls are or which parts of a shield have been shot away: the bits do. When a shot is drawn, the program can look at the bytes it is about to overwrite. If any bit there is already set, the shot has hit something. On these boards this came almost for free, because drawing reads the old byte anyway to combine it with the new one.</p>
+<p>The program then has to decide what it hit, usually by asking which figure stands at that place. But the hit itself is found in the picture, at the pixel, with no table of shapes and no geometry.</p>
+
+<h2>Rubbing out and drawing again</h2>
+<p>A figure moves by being rubbed out and drawn again. If the beam passes the figure's lines in between, that frame shows it missing, or half in the old place and half in the new. Seen sixty times a second, it flickers or tears. Waiting for the beam to reach the bottom and working in the blanking that follows helps, but the blanking lasts only a few thousand cycles, and a busy game needs more.</p>
+<p>So the boards interrupted the processor twice a frame. When the beam reaches the middle of the screen, the top half has just been drawn and will not be read again for half a frame: the program redraws what is up there. When it reaches the bottom, the program redraws the lower half. Each half is changed while the beam is busy with the other.</p>
+
+<figure>
+  <div class="box"><canvas id="race"></canvas></div>
+  <div class="ctl">
+    <label>figures <input type="range" id="rn" min="2" max="16" value="8"></label>
+    <label><input type="radio" name="rm" value="0" checked> two interrupts</label>
+    <label><input type="radio" name="rm" value="1"> all at the bottom</label>
+  </div>
+  <figcaption><b>Figure 7.2.</b> Almost two frames. Time runs to the right and the screen's lines run down; the beam is the slanting line. Each figure is a short bar at its own line, from the moment it is rubbed out to the moment it is drawn again. Where the beam crosses a bar, it reads the line while the figure is gone: that figure is missing from the frame, marked in red. With two interrupts each half is redrawn behind the beam. With everything done at the bottom, the work runs into the next frame and the beam catches up with it.</figcaption>
+</figure>
+
+<div class="aside"><h4>Film on the glass</h4>
+<p>The monitors of these games were black and white. Colour came from strips of transparent film stuck on the glass: in <em>Space Invaders</em>, a band near the top and another near the bottom. A shot changed colour as it crossed from one band to the next, because the glass did, not the shot. The monitor in <em>Space Invaders</em> was also turned on its side, so the beam swept up the screen in columns, not across it in rows, and the bytes of the picture ran from bottom to top.</p></div>
+
+<h2>Snöborg</h2>
+<p>Snöborg is a new game for an invented board of this kind: an 8-bit processor at 2 MHz, a picture of 256 × 224 bits, a shift register and interrupts at the middle and the bottom of the screen. It is a snowball fight between two forts. The walls, the snow and the craters are bits in the picture memory and nothing else: flakes settle where the bit below them is set, snowballs blow holes, crouching scoops snow from the ground for new balls, and the falling snow builds the walls up again. The game is written in C, but every operation is charged the cycles it would take on the processor, so a figure drawn too late really meets the beam. The panel shows the picture memory byte by byte, coloured by what wrote it, and the processor's work against the beam and the two interrupts.</p>
+
+<div class="play"><b>SNÖBORG</b><span>Switch to shifting in software and watch the timeline turn red; take away the middle interrupt and watch the players flicker. View 5 is the picture memory.</span><a class="go" href="../snoborg/">play ▸</a></div>
+
+<h2>After</h2>
+<p>The home computers that followed, from the Apple II of 1977 onwards, also kept their pictures in memory, and their programmers met the same problem with no shifter to help: pre-shifted copies of every figure became a standard trick. In 1985 the Amiga gave the idea its own chip, the <em>blitter</em>, which shifts, masks and combines whole areas of the picture while the processor does something else.</p>
+<p>Meanwhile, at home, the Atari VCS of 1977 took the opposite road. Memory was still too dear for a console, so it had a processor but no picture memory at all, and its programs had to hand the picture to the beam a line at a time: <a href="beam.html">Chapter 8</a>.</p>
+</main>
+<script src="book.js"></script>
+<script>
+// Figure 7.1: shifting a figure into a screen of bytes
+(function () {
+  const cv = document.getElementById('shift'), W = 640, H = 330;
+  const ctx = figCanvas(cv, W, H);
+  const $ = id => document.getElementById(id);
+  const ART = [
+    '......####......', '.....######.....', '.....######.....', '......#.##......',
+    '......####......', '.......##.......', '.....######.....', '....########....',
+    '....#.####.#....', '....#.####.#....', '......####......', '......####......',
+    '......#..#......', '......#..#......', '.....##..##.....', '.....##..##.....'];
+  const rows = ART.map(r => [parseInt(r.slice(0, 8).replace(/#/g, 1).replace(/\./g, 0), 2), parseInt(r.slice(8).replace(/#/g, 1).replace(/\./g, 0), 2)]);
+  const ROWS = 16, COLS = 5;   // a strip of screen five bytes wide
+  function costs(s) {
+    const row = per => 20 + per * 3;
+    return [74 + ROWS * row(46), 64 + ROWS * row(32 + 40 * s), 94 + ROWS * row(31)];
+  }
+  function draw() {
+    const C = figColors(), x = +$('sx').value, s = x & 7, bx = x >> 3;
+    const mode = +document.querySelector('input[name=sm]:checked').value;
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+    ctx.font = '12px ui-monospace, Menlo, monospace';
+    // the screen strip
+    const P = 7, X0 = 20, Y0 = 26, sel = 8;
+    ctx.fillStyle = C.soft; ctx.fillText(`the screen: x = ${x} = byte ${bx} + ${s}`, X0, 16);
+    for (let r = 0; r < ROWS; r++) {
+      const v = ((rows[r][0] << 8) | rows[r][1]) << (8 - s);    // 24 bits, figure at bit offset s within byte bx
+      for (let c = 0; c < COLS * 8; c++) {
+        const k = c - bx * 8, on = k >= 0 && k < 24 && (v >> (23 - k)) & 1;
+        ctx.fillStyle = on ? C.ink : (Math.floor(c / 8) % 2 ? C.faint : C.rule);
+        ctx.globalAlpha = on ? 1 : 0.35;
+        ctx.fillRect(X0 + c * P, Y0 + r * P, P - 1, P - 1);
+      }
+    }
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = C.ink; ctx.lineWidth = 2;
+    for (let c = 0; c <= COLS; c++) { ctx.beginPath(); ctx.moveTo(X0 + c * 8 * P - 0.5, Y0 - 4); ctx.lineTo(X0 + c * 8 * P - 0.5, Y0 + ROWS * P + 3); ctx.stroke(); }
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = C.a; ctx.strokeRect(X0 - 2, Y0 + sel * P - 1, COLS * 8 * P + 2, P + 1);
+    // the shifter, on the marked row
+    const SX = 330, BW = 11;
+    ctx.fillStyle = C.soft; ctx.fillText('row 8, through the shift register', SX, 16);
+    const bits = (v, n) => Array.from({ length: n }, (_, i) => (v >> (n - 1 - i)) & 1);
+    const box = (x, y, b, col, lab) => {
+      b.forEach((on, i) => { ctx.fillStyle = on ? col : C.rule; ctx.globalAlpha = on ? 1 : 0.4; ctx.fillRect(x + i * BW, y, BW - 2, BW - 2); });
+      ctx.globalAlpha = 1; ctx.fillStyle = C.soft; ctx.fillText(lab, x, y - 4);
+    };
+    const [b0, b1] = rows[sel];
+    box(SX, 42, bits(b0, 8), C.ink, 'figure byte 1');
+    box(SX + 9 * BW, 42, bits(b1, 8), C.ink, 'figure byte 2');
+    // three output bytes, each a window of the register
+    const pairs = [[0, b0], [b0, b1], [b1, 0]];
+    pairs.forEach(([hi, lo], k) => {
+      const y = 90 + k * 46, reg = (hi << 8) | lo;
+      box(SX, y, bits(reg, 16), C.faint, `in: ${k === 0 ? '0, byte 1' : k === 1 ? 'byte 1, byte 2' : 'byte 2, 0'}`);
+      const win = (reg >> s) & 255;
+      ctx.strokeStyle = C.a; ctx.lineWidth = 2;
+      ctx.strokeRect(SX + (8 - s) * BW - 1.5, y - 1.5, 8 * BW, BW + 1); ctx.lineWidth = 1;
+      box(SX + 18 * BW, y, bits(win, 8), C.a, `out: screen byte ${bx + k}`);
+    });
+    // what it costs
+    const cs = costs(s), names = ['shifter', 'software', 'eight copies'], rom = [32, 32, 8 * 16 * 3];
+    const Y1 = 250, max = Math.max(...costs(7)), BX = 120, BWID = W - BX - 30;
+    ctx.fillStyle = C.soft; ctx.fillText('cycles for the 16 rows', 20, Y1 - 8);
+    names.forEach((nm, m) => {
+      const y = Y1 + m * 24;
+      ctx.fillStyle = m === mode ? C.ink : C.soft; ctx.fillText(nm, 20, y + 12);
+      ctx.fillStyle = m === mode ? [C.a, C.e, C.b][m] : C.rule;
+      ctx.fillRect(BX, y, cs[m] / max * BWID * 0.8, 16);
+      ctx.fillStyle = m === mode ? C.ink : C.soft;
+      ctx.fillText(`${cs[m]}  (ROM ${rom[m]} bytes)`, BX + cs[m] / max * BWID * 0.8 + 6, y + 12);
+    });
+  }
+  $('sx').addEventListener('input', draw);
+  document.querySelectorAll('input[name=sm]').forEach(r => r.addEventListener('change', draw));
+  window.addEventListener('themechange', draw);
+  draw();
+})();
+
+// Figure 7.2: the beam and the work, one frame
+(function () {
+  const cv = document.getElementById('race'), W = 640, H = 330;
+  const ctx = figCanvas(cv, W, H);
+  const $ = id => document.getElementById(id);
+  const LINE = 128, LINES = 262, VIS = 224, MID = 112, FRAME = LINE * LINES;
+  const ERASE = 2000, DRAW = 2000, RULES = 2500;   // a figure 16 rows high, with the shifter
+  const rnd = figRng(1975), ys = [];
+  for (let i = 0; i < 16; i++) ys.push(16 + Math.floor(rnd() * 200));
+  function draw() {
+    const C = figColors(), n = +$('rn').value, mode = +document.querySelector('input[name=rm]:checked').value;
+    const L = 60, R = W - 16, T = 24, B = H - 44, span = FRAME * 1.8;
+    const X = t => L + t / span * (R - L), Y = l => T + l / LINES * (B - T);
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+    ctx.font = '12px ui-monospace, Menlo, monospace';
+    // the halves and the blanking
+    ctx.fillStyle = C.rule; ctx.globalAlpha = 0.35; ctx.fillRect(L, Y(VIS), R - L, Y(LINES) - Y(VIS)); ctx.globalAlpha = 1;
+    ctx.fillStyle = C.soft;
+    ctx.fillText('top half', 4, Y(MID / 2)); ctx.fillText('bottom', 4, Y(MID + 50)); ctx.fillText('blank', 4, Y(240));
+    ctx.strokeStyle = C.rule; ctx.beginPath(); ctx.moveTo(L, Y(MID)); ctx.lineTo(R, Y(MID)); ctx.stroke();
+    // the beam: a sawtooth
+    ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5;
+    for (let f = -1; f < 2; f++) { ctx.beginPath(); ctx.moveTo(X(f * FRAME), Y(0)); ctx.lineTo(X((f + 1) * FRAME), Y(LINES)); ctx.stroke(); }
+    ctx.lineWidth = 1;
+    // the interrupts
+    const irqs = mode === 0 ? [MID * LINE, VIS * LINE] : [VIS * LINE];
+    for (const t of irqs) {
+      ctx.strokeStyle = C.d; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(X(t), T - 6); ctx.lineTo(X(t), B); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = C.d; ctx.fillText(t === MID * LINE ? 'middle' : 'bottom', X(t) + 3, T - 10);
+    }
+    // the work
+    const figs = ys.slice(0, n).map(y => ({ y, e: 0, d: 0 }));
+    if (mode === 0) {
+      let t = MID * LINE;
+      for (const f of figs.filter(f => f.y < MID)) { f.e = t; t += ERASE; f.d = t; t += DRAW; }
+      let u = VIS * LINE + RULES;
+      for (const f of figs.filter(f => f.y >= MID)) { f.e = u; u += ERASE; f.d = u; u += DRAW; }
+    } else {
+      let t = VIS * LINE + RULES;
+      for (const f of figs) { f.e = t; t += ERASE; }
+      for (const f of figs) { f.d = t; t += DRAW; }
+    }
+    let missing = 0;
+    for (const f of figs) {
+      // the beam reads line y at y*LINE + k*FRAME
+      let hit = false;
+      for (let k = 0; k < 3; k++) { const tb = f.y * LINE + k * FRAME; if (tb > f.e && tb < f.d) hit = true; }
+      if (hit) missing++;
+      ctx.fillStyle = hit ? '#e5484d' : C.a;
+      ctx.fillRect(X(f.e), Y(f.y) - 3, Math.max(2, X(f.d) - X(f.e)), 6);
+    }
+    ctx.fillStyle = C.soft;
+    ctx.fillText('time →', R - 50, B + 16);
+    ctx.fillStyle = missing ? '#e5484d' : C.ink;
+    ctx.fillText(missing ? `${missing} of ${n} figures missing from this frame` : `all ${n} figures on the screen`, L, B + 32);
+  }
+  $('rn').addEventListener('input', draw);
+  document.querySelectorAll('input[name=rm]').forEach(r => r.addEventListener('change', draw));
+  window.addEventListener('themechange', draw);
+  draw();
+})();
+</script>
+</body>
+</html>
