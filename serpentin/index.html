@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Serpentin</title>
+<style>
+:root {
+  --bg: #0c0f14;
+  --fg: #e4e8ee;
+  --dim: #8a94a3;
+  --panel: #12161d;
+  --rule: #252c38;
+  --accent: #ffcf5c;
+  --me: #ff5a5a;
+  --ghost: #7fe8ff;
+}
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
+  font: 13px/1.45 ui-monospace, "SF Mono", Menlo, Consolas, monospace; overflow: hidden; }
+#app { display: grid; grid-template-columns: 1fr 340px; grid-template-rows: auto 1fr auto; height: 100%; }
+#app.nopanel { grid-template-columns: 1fr 0; }
+#top { grid-column: 1 / 3; display: flex; gap: 14px; align-items: center; padding: 7px 12px;
+  border-bottom: 1px solid var(--rule); background: var(--panel); flex-wrap: wrap; }
+#top .name { letter-spacing: .18em; }
+#view { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; background: #000; }
+#stage { position: relative; }
+canvas#c { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+.hud { position: absolute; pointer-events: none; text-shadow: 0 1px 2px #000, 0 0 6px #000; white-space: pre; }
+#tl { left: 12px; top: 10px; font-size: 14px; line-height: 1.5; }
+#tl b { color: var(--accent); font-weight: 600; }
+#pos { left: 12px; top: 54px; font-size: 30px; font-weight: 700; color: var(--accent); }
+#pos small { font-size: 15px; color: var(--fg); }
+#spd { right: 14px; bottom: 10px; text-align: right; }
+#spd .v { font-size: 38px; font-weight: 700; line-height: 1; }
+#spd .u { color: var(--dim); }
+#rpm { display: block; height: 5px; background: #222; margin-top: 4px; width: 140px; margin-left: auto; }
+#rpm i { display: block; height: 100%; background: var(--accent); }
+#mid { left: 0; right: 0; top: 34%; text-align: center; font-size: 34px; font-weight: 700; color: var(--accent); }
+#gap { left: 50%; top: 56px; transform: translateX(-50%); font-size: 15px; }
+#mini { position: absolute; right: 10px; top: 10px; pointer-events: none; opacity: .92; }
+#err { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; padding: 24px; color: #ff8a5c; }
+#bottom { grid-column: 1 / 3; padding: 5px 12px; border-top: 1px solid var(--rule); background: var(--panel); color: var(--dim); }
+#panel { border-left: 1px solid var(--rule); background: var(--panel); overflow-y: auto; padding: 12px 14px 24px; }
+#app.nopanel #panel { display: none; }
+h1 { font-size: 15px; margin: 0 0 2px; letter-spacing: .08em; }
+h2 { font-size: 11px; margin: 16px 0 6px; color: var(--dim); letter-spacing: .12em; text-transform: uppercase; font-weight: 600; }
+.sub { color: var(--dim); margin: 0 0 6px; }
+label.t { display: flex; gap: 8px; align-items: baseline; padding: 2px 0; cursor: pointer; }
+input[type=radio], input[type=checkbox] { accent-color: var(--accent); }
+kbd { color: var(--accent); font: inherit; }
+table { border-collapse: collapse; width: 100%; }
+td { padding: 1px 0; }
+td.n { text-align: right; color: var(--accent); font-variant-numeric: tabular-nums; }
+button { background: #1b212b; color: var(--fg); border: 1px solid var(--rule); font: inherit; padding: 3px 8px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.on { border-color: var(--accent); color: var(--accent); }
+.row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.row input[type=number] { flex: 1; min-width: 0; background: #000; color: var(--fg); border: 1px solid var(--rule); font: inherit; padding: 3px 6px; }
+canvas.chart { display: block; width: 100%; background: #0a0d12; border: 1px solid var(--rule); }
+.legend { display: flex; gap: 10px; flex-wrap: wrap; color: var(--dim); font-size: 11px; margin-top: 3px; }
+.legend i { display: inline-block; width: 10px; height: 3px; vertical-align: middle; margin-right: 4px; }
+details { border-top: 1px solid var(--rule); padding: 6px 0; }
+summary { cursor: pointer; }
+details p { color: #aab4c2; margin: 6px 0 2px; }
+@media (max-width: 900px) {
+  #app, #app.nopanel { grid-template-columns: 1fr; }
+  #panel { display: none; }
+  #top, #bottom { grid-column: 1; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top">
+    <span class="name">SERPENTIN</span>
+    <span class="row"><button data-mode="0">Time trial</button><button data-mode="1">Race</button></span>
+    <button id="restart"><kbd>R</kbd> restart</button>
+    <button id="newtrack"><kbd>N</kbd> new road</button>
+    <label class="t"><input type="checkbox" id="showghost" checked><span><kbd>G</kbd> ghost</span></label>
+    <label class="t"><input type="checkbox" id="sound" checked><span><kbd>M</kbd> sound</span></label>
+  </div>
+  <div id="view">
+    <div id="stage">
+      <canvas id="c"></canvas>
+      <canvas id="mini" width="150" height="150"></canvas>
+      <div class="hud" id="tl"></div>
+      <div class="hud" id="pos"></div>
+      <div class="hud" id="gap"></div>
+      <div class="hud" id="mid"></div>
+      <div class="hud" id="spd"><span class="v" id="kmh">0</span> <span class="u">km/h</span>
+<span class="u">gear</span> <b id="gear">1</b><span id="rpm"><i></i></span></div>
+    </div>
+    <div id="err"></div>
+  </div>
+  <aside id="panel">
+    <h1>Under the hood</h1>
+    <p class="sub">A road drawn the way 1980s racers drew it: row by row, with no 3D maths beyond one division per segment. C compiled to WebAssembly; every pixel is drawn by the C code. <kbd>?</kbd> hides this panel.</p>
+
+    <h2>Road</h2>
+    <div class="row">
+      <input id="seed" type="number" min="0" max="999999" aria-label="Road number">
+      <button id="load">Load</button>
+      <button id="rand">New</button>
+    </div>
+    <p class="sub" id="trackinfo"></p>
+
+    <h2>View</h2>
+    <label class="t"><input type="radio" name="vw" value="0" checked><span><kbd>0</kbd> normal</span></label>
+    <label class="t"><input type="radio" name="vw" value="1"><span><kbd>1</kbd> segments (one colour each)</span></label>
+    <label class="t"><input type="radio" name="vw" value="2"><span><kbd>2</kbd> what the hills hide</span></label>
+    <label class="t"><input type="radio" name="vw" value="3"><span><kbd>3</kbd> the AI's plan: speed and line</span></label>
+    <div class="row" style="margin-top:6px"><button id="paint">▶ draw one frame slowly</button></div>
+    <p class="sub">Road first, nearest segment outward; then sprites and cars from the far end back.</p>
+
+    <h2>Speed round the lap</h2>
+    <canvas class="chart" id="chart" width="620" height="260"></canvas>
+    <div class="legend">
+      <span><i style="background:#566"></i>corner limit</span>
+      <span><i style="background:#9aa"></i>AI plan</span>
+      <span><i style="background:var(--ghost)"></i>best lap</span>
+      <span><i style="background:var(--me)"></i>this lap</span>
+    </div>
+    <canvas class="chart" id="hchart" width="620" height="90" style="margin-top:6px"></canvas>
+    <div class="legend"><span>height of the road; jumps are the sharp humps</span></div>
+
+    <h2>This frame</h2>
+    <table>
+      <tr><td>segments drawn / hidden / edge-on</td><td class="n" id="segs"></td></tr>
+      <tr><td>rows filled</td><td class="n" id="rows"></td></tr>
+      <tr><td>sprites drawn / objects</td><td class="n" id="sprites"></td></tr>
+      <tr><td>pixels written</td><td class="n" id="pixels"></td></tr>
+      <tr><td>physics ticks this frame</td><td class="n" id="ticks"></td></tr>
+      <tr><td>wasm step + render</td><td class="n" id="ms"></td></tr>
+    </table>
+
+    <h2>The car</h2>
+    <table>
+      <tr><td>sideways acceleration</td><td class="n" id="latg"></td></tr>
+      <tr><td>past the grip (slide)</td><td class="n" id="slip"></td></tr>
+      <tr><td>angle to the road</td><td class="n" id="phi"></td></tr>
+      <tr><td>road curvature here</td><td class="n" id="kap"></td></tr>
+      <tr><td>AI would go here</td><td class="n" id="plan"></td></tr>
+      <tr><td>surface / in the air</td><td class="n" id="surf"></td></tr>
+    </table>
+
+    <h2>Ghost</h2>
+    <table>
+      <tr><td>this lap so far</td><td class="n" id="rec"></td></tr>
+      <tr><td>best lap, stored</td><td class="n" id="ghostb"></td></tr>
+    </table>
+    <p class="sub" id="ghostnote"></p>
+    <div class="row"><button id="forget">Forget the ghost</button></div>
+
+    <h2>How it works</h2>
+    <details open><summary>Rows, not polygons</summary>
+      <p>The road ahead is about 300 short segments. Each segment boundary is projected with one division, x·F/z and y·F/z, and the road between two boundaries is filled as horizontal rows: grass, kerb, tarmac, kerb, grass. Stripes are every third segment, so they rush past at the speed of the road. View <kbd>1</kbd> colours each segment: near ones take many rows, far ones one or none.</p>
+    </details>
+    <details><summary>Bends from two running sums</summary>
+      <p>Each segment knows only how much the road turns across it. Walking outward, the heading grows by that amount, and the sideways offset grows by the heading. That is all a bend is to the renderer; the map on the right is never consulted. A hairpin seen from far off is therefore a little wrong, as it was in the arcade.</p>
+    </details>
+    <details><summary>Hills: a one-number depth buffer</summary>
+      <p>Drawing from near to far, <code>maxy</code> remembers the highest row covered so far. A farther segment whose top is still below it lies behind a brow and is skipped outright. Sprites and cars are clipped at the maxy that held where they stand, so a car sinks behind a crest. View <kbd>2</kbd>: red edges were hidden, orange ones faced away.</p>
+    </details>
+    <details><summary>Sprites scaled in fixed point</summary>
+      <p>Trees, signs and cars are painted by code into an atlas at start-up. To draw one at distance z it is scaled by F/z: for each screen pixel, step through the source by a fixed 16.16 increment. No filtering, just which source pixel lands where.</p>
+    </details>
+    <details><summary>A fixed timestep</summary>
+      <p>The physics runs exactly 120 ticks a second whatever the screen's refresh rate; the frame time only fills an accumulator. The leftover fraction is used to draw the cars between their last two ticks, so motion stays smooth.</p>
+    </details>
+    <details><summary>The ghost is 1 byte a tick</summary>
+      <p>Each tick, the four keys are one byte. A lap is its starting state plus those bytes, roughly 9 KB. Because a tick is a pure function of state and input, replaying the bytes drives the lap again bit for bit. Your best lap is kept in this browser, per road.</p>
+    </details>
+    <details><summary>Tyres, and why cars run wide</summary>
+      <p>The car moves in the road's own frame. Nothing pushes it outward: the road turns, the car goes straight, and its angle to the road grows by itself. Turning needs sideways force v²/r from the tyres, which give at most about 1.1 g. Ask for more and the car slides, turning only as much as the grip allows while the excess scrubs off speed. The inside of a bend is shorter.</p>
+    </details>
+    <details><summary>Jumps</summary>
+      <p>Over a crest, staying on the road needs a downward acceleration of v² times the road's curvature. Gravity gives only g. Faster than that, the car leaves the road and flies a parabola until the road comes back up. The height is a cubic B-spline so its curvature is continuous, and the car takes off once.</p>
+    </details>
+    <details><summary>The rivals' plan</summary>
+      <p>For each segment the fastest corner speed is √(grip/curvature), also capped where a crest would lift the car. A backward pass then lowers each speed so the car can brake in time for the next one; a forward pass caps how fast it can accelerate. The rivals follow this profile at 87–97 %, on a line toward the inside of the next bend. View <kbd>3</kbd> paints it on the road.</p>
+    </details>
+
+    <h2>Keys</h2>
+    <table>
+      <tr><td>drive</td><td class="n">arrows or W A S D</td></tr>
+      <tr><td>restart / new road</td><td class="n">R / N</td></tr>
+      <tr><td>ghost / sound / pause</td><td class="n">G / M / P</td></tr>
+      <tr><td>views</td><td class="n">0–3</td></tr>
+    </table>
+  </aside>
+  <div id="bottom">↑ gas, ↓ brake, ← → steer. Tap the steering in fast corners: holding it asks the tyres for more than they have.</div>
+</div>
+
+<!-- The module as base64 (built by make), so the page runs from file:// too. -->
+<script src="serpentin.wasm.js"></script>
+<script>
+(async function () {
+  const $ = id => document.getElementById(id);
+  const canvas = $('c'), ctx = canvas.getContext('2d'), view = $('view'), mini = $('mini');
+
+  let w;
+  try {
+    let inst;
+    if (window.SERPENTIN_WASM) {
+      const bytes = Uint8Array.from(atob(window.SERPENTIN_WASM), c => c.charCodeAt(0));
+      inst = await WebAssembly.instantiate(bytes, {});
+    } else {
+      inst = await WebAssembly.instantiate(await (await fetch('serpentin.wasm')).arrayBuffer(), {});
+    }
+    w = inst.instance.exports;
+    window.serpentin = w; // the exports, for poking at from the console
+  } catch (e) {
+    $('err').style.display = 'flex';
+    $('err').textContent = 'Could not load the game module. Run "make" in this folder to build serpentin.wasm and serpentin.wasm.js.';
+    return;
+  }
+
+  const W = w.fbw(), H = w.fbh(), HZ = w.stat(34);
+  canvas.width = W;
+  canvas.height = H;
+  let scale = 1;
+  function layout() {
+    const s = Math.min(view.clientWidth / W, view.clientHeight / H);
+    scale = s >= 1 ? Math.max(1, Math.floor(s * 2) / 2) : s;
+    canvas.style.width = W * scale + 'px';
+    canvas.style.height = H * scale + 'px';
+    const m = Math.round(Math.min(150, W * scale * 0.26));
+    mini.style.width = mini.style.height = m + 'px';
+  }
+  new ResizeObserver(layout).observe(view);
+
+  const F32 = (ptr, n) => new Float32Array(w.memory.buffer, ptr, n);
+  const fmt = t => {
+    if (!t) return '–:––.––';
+    const s = t / HZ, m = Math.floor(s / 60), r = s - m * 60;
+    return m + ':' + (r < 10 ? '0' : '') + r.toFixed(2);
+  };
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } },
+    del(k) { try { localStorage.removeItem(k); } catch (e) {} },
+  };
+
+  // ---- the road and the mode ----
+  let seed = 0, mode = 0, lastBest = 0;
+  const ghostKey = () => 'serpentin-ghost-' + seed;
+  function start(s, m) {
+    seed = (Math.abs(Math.floor(Number(s))) || 0) % 1000000;
+    mode = m;
+    $('seed').value = seed;
+    try { history.replaceState(null, '', '#' + seed); } catch (e) {}
+    w.init(seed, mode);
+    loadGhost();
+    lastBest = w.stat(11);
+    w.showghost($('showghost').checked ? 1 : 0);
+    document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', +b.dataset.mode === mode));
+    drawMapBase();
+    $('trackinfo').textContent =
+      `${(w.fstat(4) / 1000).toFixed(2)} km in ${w.stat(23)} segments of ${(w.fstat(4) / w.stat(23)).toFixed(2)} m. ` +
+      `Tightest bend ${w.fstat(5).toFixed(0)} m radius; ${w.stat(24)} jumps. Layouts tried: ${w.stat(33)}.`;
+  }
+  function restart() { w.restart(); lastBest = w.stat(11); }
+  document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { start(seed, +b.dataset.mode); b.blur(); });
+  $('restart').onclick = e => { restart(); e.target.blur(); };
+  $('newtrack').onclick = e => { start(Math.random() * 1e6, mode); e.target.blur(); };
+  $('load').onclick = () => start($('seed').value, mode);
+  $('rand').onclick = () => start(Math.random() * 1e6, mode);
+
+  // ---- the ghost in localStorage: a header, the start state, a byte a tick ----
+  function saveGhost() {
+    const n = w.stat(13);
+    if (!n) return;
+    const bytes = new Uint8Array(w.memory.buffer, w.ghost_ptr(), n);
+    let bin = '';
+    for (let i = 0; i < n; i += 8192) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+    store.set(ghostKey(), btoa(bin));
+  }
+  function loadGhost() {
+    const b64 = store.get(ghostKey());
+    if (!b64) return;
+    try {
+      const bin = atob(b64);
+      if (bin.length > w.ghost_max()) return;
+      const mem = new Uint8Array(w.memory.buffer, w.ghost_ptr(), bin.length);
+      for (let i = 0; i < bin.length; i++) mem[i] = bin.charCodeAt(i);
+      if (!w.ghost_load(bin.length)) store.del(ghostKey());   // another road, or older physics
+    } catch (e) { w.ghost_clear(); }
+  }
+  $('forget').onclick = () => { w.ghost_clear(); store.del(ghostKey()); };
+  $('showghost').onchange = () => w.showghost($('showghost').checked ? 1 : 0);
+
+  // ---- views ----
+  function setView(v) {
+    w.view(v);
+    document.querySelectorAll('input[name=vw]').forEach(r => { r.checked = +r.value === v; });
+  }
+  document.querySelectorAll('input[name=vw]').forEach(r => r.onchange = () => setView(+r.value));
+  let painting = null;
+  $('paint').onclick = () => {
+    clearInterval(painting);
+    w.pause(1);
+    let n = 0;
+    const total = w.stat(14) + w.stat(32) + 20;
+    painting = setInterval(() => {
+      n += Math.max(2, Math.round(total / 140));
+      w.limit(n);
+      if (n >= total) { clearInterval(painting); painting = null; setTimeout(() => { w.limit(-1); w.pause(paused ? 1 : 0); }, 900); }
+    }, 30);
+  };
+
+  // ---- keys ----
+  const KEYS = { ArrowUp: 1, KeyW: 1, ArrowDown: 2, KeyS: 2, ArrowLeft: 4, KeyA: 4, ArrowRight: 8, KeyD: 8 };
+  const held = new Set();
+  let paused = false;
+  function sendInput() { let b = 0; held.forEach(k => b |= KEYS[k]); w.input(b); }
+  addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT' && e.target.type === 'number') return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    audioOn();
+    if (e.code in KEYS) { held.add(e.code); sendInput(); e.preventDefault(); return; }
+    if (e.repeat) return;
+    const k = e.key.toLowerCase();
+    if (k === 'r') restart();
+    else if (k === 'n') start(Math.random() * 1e6, mode);
+    else if (k === 'g') { $('showghost').checked = !$('showghost').checked; $('showghost').onchange(); }
+    else if (k === 'm') { $('sound').checked = !$('sound').checked; }
+    else if (k === 'p') { paused = !paused; w.pause(paused ? 1 : 0); }
+    else if (k === '?') { $('app').classList.toggle('nopanel'); setTimeout(layout, 0); }
+    else if (e.code.startsWith('Digit') && +e.code.slice(5) <= 3) setView(+e.code.slice(5));
+    else return;
+    e.preventDefault();
+  });
+  addEventListener('keyup', e => { if (held.delete(e.code)) sendInput(); });
+  addEventListener('blur', () => { held.clear(); sendInput(); });
+
+  // ---- sound: an engine from two oscillators, tyres from filtered noise ----
+  let au = null;
+  function audioOn() {
+    if (au) { if (au.ctx.state === 'suspended') au.ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const ctx = new AC();
+    const master = ctx.createGain(); master.gain.value = 0.5; master.connect(ctx.destination);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700; lp.Q.value = 3;
+    const eng = ctx.createGain(); eng.gain.value = 0; lp.connect(eng); eng.connect(master);
+    const o1 = ctx.createOscillator(); o1.type = 'sawtooth';
+    const o2 = ctx.createOscillator(); o2.type = 'square';
+    const g2 = ctx.createGain(); g2.gain.value = 0.4;
+    o1.connect(lp); o2.connect(g2); g2.connect(lp); o1.start(); o2.start();
+    const nb = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), d = nb.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const noise = ctx.createBufferSource(); noise.buffer = nb; noise.loop = true;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1400; bp.Q.value = 1.2;
+    const skid = ctx.createGain(); skid.gain.value = 0;
+    noise.connect(bp); bp.connect(skid); skid.connect(master); noise.start();
+    const rum = ctx.createBiquadFilter(); rum.type = 'lowpass'; rum.frequency.value = 220;
+    const thump = ctx.createGain(); thump.gain.value = 0;
+    noise.connect(rum); rum.connect(thump); thump.connect(master);
+    au = { ctx, o1, o2, eng, skid, thump, master };
+  }
+  let lastCrash = 0;
+  function sound() {
+    if (!au) return;
+    const t = au.ctx.currentTime, on = $('sound').checked && !paused;
+    au.master.gain.setTargetAtTime(on ? 0.5 : 0, t, 0.05);
+    const rpm = w.fstat(1), f = rpm / 60 * 2;
+    au.o1.frequency.setTargetAtTime(f, t, 0.03);
+    au.o2.frequency.setTargetAtTime(f * 0.5, t, 0.03);
+    const gas = held.has('ArrowUp') || held.has('KeyW');
+    au.eng.gain.setTargetAtTime(0.05 + (gas ? 0.08 : 0.02), t, 0.05);
+    const slip = w.stat(25) ? 0 : w.fstat(2), grass = w.stat(26) === 2 && w.fstat(0) > 3;
+    au.skid.gain.setTargetAtTime(Math.min(0.25, slip * 0.35) + (grass ? 0.04 : 0), t, 0.04);
+    const crashes = w.stat(31);
+    if (crashes !== lastCrash) {
+      lastCrash = crashes;
+      au.thump.gain.cancelScheduledValues(t);
+      au.thump.gain.setValueAtTime(1.2, t);
+      au.thump.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+    }
+  }
+
+  // ---- minimap ----
+  const mctx = mini.getContext('2d');
+  const base = document.createElement('canvas'); base.width = base.height = 150;
+  let mapT = null;
+  function drawMapBase() {
+    const n = w.nseg(), m = F32(w.p_map(), 2 * n);
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (let i = 0; i < n; i++) {
+      x0 = Math.min(x0, m[2 * i]); x1 = Math.max(x1, m[2 * i]);
+      z0 = Math.min(z0, m[2 * i + 1]); z1 = Math.max(z1, m[2 * i + 1]);
+    }
+    const s = 130 / Math.max(x1 - x0, z1 - z0);
+    // north up: map z grows upward
+    mapT = (x, z) => [75 + (x - (x0 + x1) / 2) * s, 75 - (z - (z0 + z1) / 2) * s];
+    const b = base.getContext('2d');
+    b.clearRect(0, 0, 150, 150);
+    b.lineJoin = 'round';
+    b.beginPath();
+    for (let i = 0; i <= n; i++) { const [x, y] = mapT(m[2 * (i % n)], m[2 * (i % n) + 1]); i ? b.lineTo(x, y) : b.moveTo(x, y); }
+    b.strokeStyle = 'rgba(0,0,0,.6)'; b.lineWidth = 6; b.stroke();
+    b.strokeStyle = 'rgba(230,235,240,.85)'; b.lineWidth = 2.5; b.stroke();
+    const [sx, sy] = mapT(m[0], m[1]);
+    b.fillStyle = '#ffcf5c'; b.fillRect(sx - 3, sy - 3, 6, 6);
+  }
+  function drawMini() {
+    mctx.clearRect(0, 0, 150, 150);
+    mctx.drawImage(base, 0, 0);
+    const c = F32(w.p_cars(), 2 * 9);
+    const dot = (i, col, r) => {
+      if (c[2 * i] > 1e8) return;
+      const [x, y] = mapT(c[2 * i], c[2 * i + 1]);
+      mctx.beginPath(); mctx.arc(x, y, r, 0, 7); mctx.fillStyle = col; mctx.fill();
+      mctx.strokeStyle = '#000'; mctx.lineWidth = 1; mctx.stroke();
+    };
+    for (let i = 2; i < 9; i++) dot(i, '#d8dde4', 2.6);
+    dot(1, '#7fe8ff', 3);
+    dot(0, '#ff5a5a', 3.6);
+  }
+
+  // ---- charts ----
+  const chart = $('chart'), cc = chart.getContext('2d');
+  const hchart = $('hchart'), hc = hchart.getContext('2d');
+  function line(arr, n, col, wdt, ymax, cw, ch, g) {
+    g.strokeStyle = col; g.lineWidth = wdt; g.beginPath();
+    let pen = false;
+    for (let i = 0; i < n; i++) {
+      const v = arr[i];
+      if (v < 0) { pen = false; continue; }
+      const x = i / (n - 1) * cw, y = ch - 4 - Math.min(v, ymax) / ymax * (ch - 8);
+      pen ? g.lineTo(x, y) : g.moveTo(x, y);
+      pen = true;
+    }
+    g.stroke();
+  }
+  function drawCharts() {
+    const n = w.nseg(), cw = chart.width, ch = chart.height, vmax = 80;
+    cc.clearRect(0, 0, cw, ch);
+    cc.fillStyle = '#5a6472'; cc.font = '18px ui-monospace, monospace';
+    for (const kmh of [100, 200]) {
+      const y = ch - 4 - kmh / 3.6 / vmax * (ch - 8);
+      cc.fillRect(0, y, cw, 1); cc.fillText(kmh + ' km/h', 6, y - 4);
+    }
+    line(F32(w.p_vlimit(), n), n, '#566', 2, vmax, cw, ch, cc);
+    line(F32(w.p_vprof(), n), n, '#9aa', 2, vmax, cw, ch, cc);
+    line(F32(w.p_trace_best(), n), n, '#7fe8ff', 2.5, vmax, cw, ch, cc);
+    line(F32(w.p_trace(), n), n, '#ff5a5a', 3, vmax, cw, ch, cc);
+    const x = w.stat(36) / (n - 1) * cw;
+    cc.fillStyle = '#ffcf5c'; cc.fillRect(x - 1, 0, 2, ch);
+    // heights
+    const hw = hchart.width, hh = hchart.height, hs = F32(w.p_height(), n);
+    let lo = 1e9, hi = -1e9;
+    for (let i = 0; i < n; i++) { lo = Math.min(lo, hs[i]); hi = Math.max(hi, hs[i]); }
+    hc.clearRect(0, 0, hw, hh);
+    hc.fillStyle = '#3d6a3a'; hc.beginPath(); hc.moveTo(0, hh);
+    for (let i = 0; i < n; i++) hc.lineTo(i / (n - 1) * hw, hh - 6 - (hs[i] - lo) / Math.max(1, hi - lo) * (hh - 14));
+    hc.lineTo(hw, hh); hc.fill();
+    hc.fillStyle = '#ffcf5c'; hc.fillRect(x - 1, 0, 2, hh);
+    hc.fillStyle = '#8a94a3'; hc.font = '16px ui-monospace, monospace';
+    hc.fillText(`${(hi - lo).toFixed(0)} m from lowest to highest`, 8, 18);
+  }
+
+  // ---- HUD ----
+  const dec = new TextDecoder();
+  function cstr(ptr) {
+    const m = new Uint8Array(w.memory.buffer, ptr, 48);
+    let n = 0;
+    while (n < 48 && m[n]) n++;
+    return dec.decode(m.subarray(0, n));
+  }
+  let ms = 0;
+  function hud() {
+    const S = i => w.stat(i), Fs = i => w.fstat(i);
+    const state = S(0), race = S(1) === 1;
+    let tl = race ? `LAP <b>${Math.min(S(2), S(3))}/${S(3)}</b>   TIME <b>${fmt(S(10))}</b>\n` : `LAP <b>${S(2)}</b>   TIME <b>${fmt(S(4))}</b>\n`;
+    tl += `LAST ${fmt(S(5))}   BEST ${fmt(S(6))}`;
+    if (!race && !S(35) && state === 1) tl += '\ntiming starts at the line';
+    $('tl').innerHTML = tl;
+    $('pos').innerHTML = race ? `${S(7)}<small>/${S(8)}</small>` : '';
+    const gap = Fs(15);
+    $('gap').textContent = !race && S(12) && $('showghost').checked ? (gap > 0 ? 'ghost +' : 'ghost −') + Math.abs(gap).toFixed(2) + ' s' : '';
+    $('gap').style.color = gap > 0 ? 'var(--ghost)' : 'var(--accent)';
+    const msg = cstr(w.msg());
+    $('mid').textContent = state === 0 ? String(Math.ceil(S(9) / HZ)) : msg;
+    $('kmh').textContent = Math.round(Fs(0) * 3.6);
+    $('gear').textContent = S(27);
+    $('rpm').firstChild.style.width = Math.min(100, (Fs(1) - 1000) / 62) + '%';
+  }
+  function panel() {
+    const S = i => w.stat(i), Fs = i => w.fstat(i);
+    $('segs').textContent = `${S(14)} / ${S(15)} / ${S(16)}`;
+    $('rows').textContent = S(17);
+    $('sprites').textContent = `${S(18)} / ${S(32)}`;
+    $('pixels').textContent = S(19).toLocaleString('en');
+    $('ticks').textContent = S(20);
+    $('ms').textContent = ms.toFixed(2) + ' ms';
+    $('latg').textContent = Math.abs(Fs(3)).toFixed(2) + ' g';
+    $('slip').textContent = Math.round(Fs(2) * 100) + ' %';
+    $('phi').textContent = (Fs(6) * 180 / Math.PI).toFixed(1) + '°';
+    const k = Fs(13);
+    $('kap').textContent = Math.abs(k) < 1e-4 ? 'straight' : `${k > 0 ? 'right' : 'left'}, r ${Math.round(1 / Math.abs(k))} m`;
+    $('plan').textContent = Math.round(Fs(10) * 3.6) + ' km/h';
+    $('surf').textContent = ['road', 'kerb', 'grass'][S(26)] + (S(25) ? ' / airborne' : '');
+    $('rec').textContent = S(28).toLocaleString('en') + ' bytes';
+    const gb = S(13);
+    $('ghostb').textContent = gb ? gb.toLocaleString('en') + ' bytes' : '—';
+    $('ghostnote').textContent = gb ? `${S(37)} bytes of car state where the lap began, 16 of header, and one byte per tick for ${fmt(S(6))}.` :
+      (S(1) === 1 ? 'The ghost runs in time trial.' : 'Finish a lap to make one.');
+  }
+
+  // ---- loop ----
+  let last = performance.now(), frame = 0;
+  function tick(now) {
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    const t0 = performance.now();
+    w.step(dt);
+    w.render();
+    ms = ms * 0.9 + (performance.now() - t0) * 0.1;
+    ctx.putImageData(new ImageData(new Uint8ClampedArray(w.memory.buffer, w.fb(), W * H * 4), W, H), 0, 0);
+    const nb = w.stat(11);
+    if (nb !== lastBest) { lastBest = nb; saveGhost(); }
+    sound();
+    hud();
+    drawMini();
+    if (++frame % 6 === 0) panel();
+    if (frame % 12 === 0) drawCharts();
+    requestAnimationFrame(tick);
+  }
+
+  start(location.hash.length > 1 ? location.hash.slice(1) : 1984, 0);
+  layout();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
