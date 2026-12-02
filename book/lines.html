@@ -12,9 +12,31 @@
 <h1>Lines, normals and seeds</h1>
 <p class="dek">How to show a solid object in 3D when all you can draw is lines, how to turn it without trigonometry, and how to fit a universe in a few bytes.</p>
 
-<h2>Drawing with the beam</h2>
-<p>An ordinary television builds its picture from rows, sweeping the electron beam left to right, top to bottom, the same way every time. A <em>vector</em> monitor, as used in arcade games from 1979, does something else: the beam is steered directly from point to point, drawing lines like a pen. There are no pixels and no jagged edges, only bright, sharp lines on black. The cost is that the picture is only lines, and the more lines, the longer the beam takes and the more the picture flickers.</p>
-<p>Home computers had pixel screens, but on most of them filling areas with colour was too slow for moving 3D. So 3D on home computers was drawn the vector way: each object as a set of points joined by edges, drawn with a fast line routine. This is <em>wireframe</em>. Trådrymd draws everything as line segments: the C code produces a list of lines, and the page strokes them.</p>
+<h2>From the beam to the pixel</h2>
+<p>The vector screens of <a href="vector.html">Chapter 9</a> drew 3D before anyone else in the arcades. Atari's <em>Battlezone</em> (1980) put the player in a tank on a green plain of wireframe pyramids, cubes and enemy tanks, and the processor alone could not turn and project them fast enough. A second board did the multiplications, which Atari called the Math Box, and the vector generator drew the result.</p>
+<p>Home computers had no beam to steer. They had a pixel screen, a picture memory like the one in <a href="shifter.html">Chapter 7</a>, and a processor that was busy enough already. Filling areas with colour was far too slow for moving 3D, so 3D at home was drawn the vector way on a pixel screen: each object as a set of points joined by edges, drawn by a fast routine that sets the pixels along a line. This is <em>wireframe</em>. <em>Elite</em> (1984), by Ian Bell and David Braben, flew whole fleets of wireframe ships on a 2 MHz BBC Micro, and Paul Woakes' <em>Mercenary</em> (1985) let you walk, drive and fly over a whole wireframe city on the Atari 8-bit and the Commodore 64.</p>
+<p>Trådrymd draws everything as line segments too. Its C code produces a list of lines, much like a display list, and the page strokes them. The line routine is the one piece it leaves to the browser, so the next section shows how it was done.</p>
+
+<h2>A line from additions</h2>
+<p>A line on a pixel screen is a staircase. Going from one end to the other along the longer axis, every step moves one pixel along, and some steps also move one pixel up. The question is which ones. The obvious way works out the exact height at each column, <i>y</i> = <i>y</i><sub>0</sub> + <i>x</i> · <i>dy</i>/<i>dx</i>, and rounds it. That is a division to start with and a multiplication, or at least a fractional addition, for every pixel, which a 1980s processor could not afford.</p>
+<p>Jack Bresenham found the way round it in 1962, at IBM, for a pen plotter that could only step its pen one notch at a time. Keep a running <em>error</em>: how far the true line has drifted above the pixel last drawn, scaled by 2·<i>dx</i> so that it stays a whole number. Each step along adds 2·<i>dy</i>. When the error passes zero, step up as well and take 2·<i>dx</i> off. For a line that is wider than it is tall:</p>
+<pre><code>e = 2·dy − dx
+for each x from x0 to x1:
+    plot (x, y)
+    if e > 0:  y += 1;  e −= 2·dx
+    e += 2·dy</code></pre>
+<p>There is no division, no multiplication and no fraction: only additions, subtractions and a test of the sign, which an 8-bit processor does in a few cycles each. The pixels it picks are exactly the ones rounding would pick. Steeper lines swap the roles of <i>x</i> and <i>y</i>, and lines in the other directions flip a sign, so one routine covers all eight directions. On home computers the routine was usually unrolled and specialised by direction, and much of a 3D game's speed came from it.</p>
+
+<figure>
+  <div class="box"><canvas id="bres"></canvas></div>
+  <div class="ctl">
+    <label>run <input type="range" id="bx" min="4" max="30" value="26"></label>
+    <label>rise <input type="range" id="by" min="0" max="30" value="9"></label>
+    <button type="button" id="bs">step</button>
+    <button type="button" id="bg">play</button>
+  </div>
+  <figcaption><b>Figure 11.1.</b> Bresenham's line. Each pixel comes from the one before it by an addition and a test of the error's sign; the number under each column is the error after that step. The thin line is the true line. <em>Step</em> draws one pixel at a time; <em>play</em> runs to the end. A rise larger than the run turns the line steep, and the roles of the two axes swap.</figcaption>
+</figure>
 
 <h2>From space to screen</h2>
 <p>An object is a list of points in its own coordinates, say a cube centred on zero. Each frame, every point is moved into the viewer's coordinates: subtract the viewer's position, then express the result along the viewer's three axes. Then comes <em>perspective</em>: a point at depth <i>z</i> lands on the screen at</p>
@@ -23,12 +45,23 @@ screen y = centre y − F · y / z</code></pre>
 <p>where <i>F</i> sets the field of view. Things twice as far away are half as big. That one division per point is the heart of every 3D renderer, then and now.</p>
 
 <h3>Clipping at the near plane</h3>
-<p>The division fails for points behind the eye: <i>z</i> is negative, and the point appears mirrored across the screen. A line from a point in front to a point behind would be drawn as a wild streak. So before projecting, each line is cut where it crosses a plane just in front of the eye (<i>z</i> = 1 in Trådrymd), and only the part in front is kept. Fly into a rock in the game and the clip counter in the panel moves.</p>
+<p>The division fails for points behind the eye. There <i>z</i> is negative, so <i>x</i>/<i>z</i> has the wrong sign, and the point lands mirrored on the other side of the screen. Near <i>z</i> = 0 the division blows up, and the point flies off toward infinity. A line from a point in front to a point behind would be drawn as a wild streak across the whole screen.</p>
+<p>So before projecting, each line is cut where it crosses a plane just in front of the eye, <i>z</i> = 1 in Trådrymd, and only the part in front is kept. The cut is one proportion. If <i>a</i> is in front and <i>b</i> behind, the crossing lies a fraction <i>t</i> = (<i>a<sub>z</sub></i> − 1) / (<i>a<sub>z</sub></i> − <i>b<sub>z</sub></i>) of the way from <i>a</i> to <i>b</i>, and the new end point is <i>a</i> + <i>t</i>·(<i>b</i> − <i>a</i>). A line with both ends behind is dropped whole. Lines that cross the screen's sides need no such care: they project correctly and only run off the edge, and the line routine can stop at the border. Ivan Sutherland and Gary Hodgman described the general case, clipping whole polygons against each plane in turn, in 1974.</p>
+<p>Fly into a rock in the game and the clip counter in the panel moves. Figure 11.2 shows what the counter is saving you from.</p>
+
+<figure>
+  <div class="box"><canvas id="clip"></canvas></div>
+  <div class="ctl">
+    <label>move forward <input type="range" id="cd" min="0" max="100" value="55"></label>
+    <label><input type="checkbox" id="cc" checked> clip at the near plane</label>
+  </div>
+  <figcaption><b>Figure 11.2.</b> A box slides past the eye. On the left, seen from above: the eye, the near plane at <i>z</i> = 1 and the edges of the view. On the right, what the screen shows. Move forward until the box straddles the eye, then untick <em>clip</em>: the corners behind the eye are projected mirrored, and their edges become streaks across the screen, drawn in red.</figcaption>
+</figure>
 
 <h2>Hidden lines from normals</h2>
 <p>A wireframe that shows every edge is hard to read: you cannot tell front from back. Removing the edges that would be hidden by the object itself makes it look solid. Doing that properly is a hard problem. For a <em>convex</em> object, one with no dents, there is a cheap and exact answer.</p>
 <p>Every face of the object has a <em>normal</em>, an arrow pointing straight out of it. A face is visible when its normal points toward the eye, which is when the dot product of the normal and the direction from the face to the eye is positive. That is three multiplications and two additions per face. An edge is drawn when at least one of the two faces it joins is visible. For a convex object that is the complete answer.</p>
-<p>There is one more saving. Instead of turning every normal into the viewer's coordinates, move the <em>eye</em> into the object's coordinates once per object, and test the normals where they are. Elite, in 1984, removed hidden lines in this way on a 2 MHz BBC Micro.</p>
+<p>There is one more saving. Instead of turning every normal into the viewer's coordinates, move the <em>eye</em> into the object's coordinates once per object, and test the normals where they are. Elite removed hidden lines in this way, and it is why its ships looked solid when most wireframe of the time did not.</p>
 
 <figure>
   <div class="box"><canvas id="cube"></canvas></div>
@@ -38,7 +71,7 @@ screen y = centre y − F · y / z</code></pre>
     <label><input type="checkbox" id="tidy" checked> tidy the axes</label>
     <button type="button" id="spin">pause</button>
   </div>
-  <figcaption><b>Figure 11.1.</b> A rock in wireframe, turned by small-angle steps. With back faces hidden, the edges between two faces turned away from you disappear, and the shape reads as solid. Untick <em>tidy the axes</em> to stop the correction described below: the rock slowly grows and shears as the error builds up. <span id="err"></span></figcaption>
+  <figcaption><b>Figure 11.3.</b> A rock in wireframe, turned by small-angle steps. With back faces hidden, the edges between two faces turned away from you disappear, and the shape reads as solid. Untick <em>tidy the axes</em> to stop the correction described below: the rock slowly grows and shears as the error builds up. <span id="err"></span></figcaption>
 </figure>
 
 <h2>Turning without trigonometry</h2>
@@ -47,7 +80,7 @@ screen y = centre y − F · y / z</code></pre>
 <pre><code>nose' = nose + roof · t
 roof' = roof − nose · t</code></pre>
 <p>This works because for small angles, sin <i>t</i> ≈ <i>t</i> and cos <i>t</i> ≈ 1. There is no sine table and only two multiplications per component. The price is that each step is very slightly wrong: the vectors grow a little longer, by √(1 + <i>t</i>²), and drift away from right angles. After many steps the ship shears and swells.</p>
-<p>The fix is to straighten the axes now and then: make <em>nose</em> length one, remove from <em>roof</em> any part along <em>nose</em> and make it length one, then make <em>side</em> the cross product of the other two. This is <em>Gram–Schmidt</em> orthogonalisation, and it costs a few multiplications and one square root per object per frame. Untick the box in Figure 11.1 to watch what happens without it. Trådrymd has an overlay that does the same in the game, and it contains no <code>sin</code> or <code>cos</code> at all.</p>
+<p>The fix is to straighten the axes now and then: make <em>nose</em> length one, remove from <em>roof</em> any part along <em>nose</em> and make it length one, then make <em>side</em> the cross product of the other two. This is <em>Gram–Schmidt</em> orthogonalisation, and it costs a few multiplications and one square root per object per frame. Untick the box in Figure 11.3 to watch what happens without it. Trådrymd has an overlay that does the same in the game, and it contains no <code>sin</code> or <code>cos</code> at all.</p>
 
 <h2>Throwing away whole objects</h2>
 <p>Most of the world is not in view: behind you, beside you or too far away. Testing every point of every object to find that out would waste most of the frame. Instead each object gets a <em>bounding sphere</em>, the smallest ball around it. One test of the sphere's centre against the edges of the view throws out the whole object when it is wholly outside. In Trådrymd the panel counts how much work that saves.</p>
@@ -58,6 +91,9 @@ roof' = roof − nose · t</code></pre>
 
 <h3>A world with no edge</h3>
 <p>The asteroid screen of 1979 wrapped: fly off the right edge and you appear on the left. Trådrymd's sector does the same in three dimensions. It is a cube whose opposite faces are joined, a shape mathematicians call a 3-torus. Every distance is measured the short way round. The view reaches less than half the cube, so you never see the seam, and you never see the same rock twice in one direction.</p>
+
+<h2>After: filling the faces</h2>
+<p>Once a face is known to be visible, it can be filled instead of outlined, and the hidden-line test becomes a hidden-surface test for free. For one convex object that is all it takes. For several objects, or one with dents, the faces must also be drawn in the right order, far to near, which is the painter's algorithm of <a href="isometric.html">Chapter 16</a>. The 16-bit machines of the late 1980s were fast enough to fill: Argonaut's <em>Starglider 2</em> (1988) flew over planets of solid, flat-shaded polygons on the Atari ST and the Amiga. The same team later built a chip to do it on a console, the Super FX in <em>Star Fox</em> (1993). The wireframe had been the first step, and every step after it still begins with the same division by <i>z</i>, the same normals and the same cut at the near plane.</p>
 
 <div class="play"><b>TRÅDRYMD</b><span>Turn culling, the axis correction and the clipping on and off while you fly, from the panel.</span><a class="go" href="../tradrymd/">play ▸</a></div>
 </main>
@@ -131,6 +167,133 @@ roof' = roof − nose · t</code></pre>
     ctx.fillText(`steps ${frames}`, 12, 56);
   }
   requestAnimationFrame(frame);
+})();
+</script>
+<script>
+(function () {
+  // Figure 11.1: Bresenham's line
+  const cv = document.getElementById('bres'), W = 640, H = 320;
+  const ctx = figCanvas(cv, W, H);
+  let k = 0, playing = false, lastStep = 0;
+  const val = id => +document.getElementById(id).value;
+  function pixels() {
+    const run = val('bx'), rise = val('by'), steep = rise > run;
+    const a = steep ? rise : run, b = steep ? run : rise;
+    const out = []; let e = 2 * b - a, m = 0;
+    for (let i = 0; i <= a; i++) {
+      const up = e > 0, before = e;
+      out.push({ x: steep ? m : i, y: steep ? i : m, e: up ? e - 2 * a + 2 * b : e + 2 * b, up, before });
+      if (up) { m++; e -= 2 * a; }
+      e += 2 * b;
+    }
+    return { out, run, rise, steep };
+  }
+  const reset = () => { k = 0; };
+  document.getElementById('bx').oninput = reset;
+  document.getElementById('by').oninput = reset;
+  document.getElementById('bs').onclick = () => { playing = false; document.getElementById('bg').textContent = 'play'; const n = pixels().out.length; k = k >= n ? 1 : k + 1; };
+  document.getElementById('bg').onclick = e => { playing = !playing; if (playing && k >= pixels().out.length) k = 0; e.target.textContent = playing ? 'pause' : 'play'; };
+  function frame(t) {
+    const P = pixels();
+    if (playing && t - lastStep > 110) { lastStep = t; if (k < P.out.length) k++; else { playing = false; document.getElementById('bg').textContent = 'play'; } }
+    draw(P);
+    requestAnimationFrame(frame);
+  }
+  function draw({ out, run, rise, steep }) {
+    const C = figColors();
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+    const cell = Math.floor(Math.min(22, 600 / (run + 1), 262 / (rise + 1)));
+    const ox = 20, oy = H - 34;
+    const cx = x => ox + x * cell, cy = y => oy - (y + 1) * cell;
+    ctx.strokeStyle = C.rule; ctx.lineWidth = 1;
+    for (let x = 0; x <= run + 1; x++) { ctx.beginPath(); ctx.moveTo(cx(x) + .5, oy); ctx.lineTo(cx(x) + .5, cy(rise)); ctx.stroke(); }
+    for (let y = -1; y <= rise; y++) { ctx.beginPath(); ctx.moveTo(ox, cy(y) + .5); ctx.lineTo(cx(run + 1), cy(y) + .5); ctx.stroke(); }
+    const small = cell >= 15;
+    ctx.font = (cell >= 20 ? 10 : 9) + 'px ui-monospace, Menlo, monospace'; ctx.textAlign = 'center';
+    for (let i = 0; i < Math.min(k, out.length); i++) {
+      const p = out[i];
+      ctx.fillStyle = i === k - 1 ? C.a : C.b; ctx.globalAlpha = i === k - 1 ? 1 : 0.75;
+      ctx.fillRect(cx(p.x) + 1, cy(p.y) + 1, cell - 1, cell - 1); ctx.globalAlpha = 1;
+      if (small) { ctx.fillStyle = C.bg; ctx.fillText(String(p.e), cx(p.x) + cell / 2, cy(p.y) + cell / 2 + 3.5); }
+    }
+    ctx.textAlign = 'left';
+    ctx.strokeStyle = C.ink; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(cx(0) + cell / 2, cy(0) + cell / 2); ctx.lineTo(cx(run) + cell / 2, cy(rise) + cell / 2); ctx.stroke();
+    ctx.font = '12px ui-monospace, Menlo, monospace'; ctx.fillStyle = C.ink;
+    const a = steep ? rise : run, b = steep ? run : rise;
+    let msg = `${steep ? 'steep: step along y' : 'step along x'}   e starts at 2·${b} − ${a} = ${2 * b - a}`;
+    if (k > 0 && k <= out.length) {
+      const p = out[k - 1];
+      msg = `pixel ${k}/${out.length}: e was ${p.before}, ${p.up ? `> 0, so step ${steep ? 'across' : 'up'} and subtract ${2 * a}, ` : ''}add ${2 * b} → ${p.e}`;
+    }
+    ctx.fillText(msg, 20, H - 12);
+    ctx.fillStyle = C.soft; ctx.fillText(`additions only · ${out.length} pixels`, W - 210, 18);
+  }
+  requestAnimationFrame(frame);
+})();
+
+(function () {
+  // Figure 11.2: clipping at the near plane
+  const cv = document.getElementById('clip'), W = 640, H = 300;
+  const ctx = figCanvas(cv, W, H);
+  const NEAR = 1, F = 150, SX = 480, SY = 150, TS = 20, EXp = 150, EYp = 270;
+  const s = 1.3, rot = 0.5, cs = Math.cos(rot), sn = Math.sin(rot);
+  const base = [];
+  for (const x of [-s, s]) for (const y of [-s, s]) for (const z of [-s, s]) base.push([x * cs + z * sn, y, -x * sn + z * cs]);
+  const edges = [];
+  for (let i = 0; i < 8; i++) for (let j = i + 1; j < 8; j++) { const d = i ^ j; if (d === 1 || d === 2 || d === 4) edges.push([i, j]); }
+  function draw() {
+    const C = figColors();
+    const d = 9 - 12 * (+document.getElementById('cd').value) / 100, clip = document.getElementById('cc').checked;
+    const P = base.map(([x, y, z]) => [x + 0.9, y - 0.5, z + d]);
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+    ctx.font = '12px ui-monospace, Menlo, monospace';
+    // ---- left: from above
+    const tx = x => EXp + x * TS, tz = z => EYp - z * TS;
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, 310, H); ctx.clip();
+    ctx.strokeStyle = C.faint; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(tx(0), tz(0)); ctx.lineTo(tx(-14), tz(14)); ctx.moveTo(tx(0), tz(0)); ctx.lineTo(tx(14), tz(14)); ctx.stroke();
+    ctx.strokeStyle = C.c; ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.moveTo(0, tz(NEAR) + .5); ctx.lineTo(310, tz(NEAR) + .5); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = C.c; ctx.fillText('near plane, z = 1', 8, tz(NEAR) - 6);
+    for (const [i, j] of edges) {
+      const a = P[i], b = P[j];
+      ctx.strokeStyle = (a[2] < NEAR || b[2] < NEAR) ? C.e : C.b; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(tx(a[0]), tz(a[2])); ctx.lineTo(tx(b[0]), tz(b[2])); ctx.stroke();
+    }
+    ctx.restore();
+    ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(tx(0), tz(0), 5, 0, 7); ctx.fill();
+    ctx.fillText('eye', tx(0) + 9, tz(0) + 4);
+    ctx.fillStyle = C.soft; ctx.fillText('from above', 8, 18);
+    // ---- right: the screen
+    const L = 330, R = 630, T = 26, B = 274;
+    ctx.strokeStyle = C.rule; ctx.strokeRect(L + .5, T + .5, R - L, B - T);
+    ctx.fillStyle = C.soft; ctx.fillText('the screen', L, 18);
+    ctx.save(); ctx.beginPath(); ctx.rect(L, T, R - L, B - T); ctx.clip();
+    const proj = p => { let z = p[2]; if (Math.abs(z) < 1e-3) z = z < 0 ? -1e-3 : 1e-3; return [SX + F * p[0] / z, SY - F * p[1] / z]; };
+    let drawn = 0, cut = 0, dropped = 0, wild = 0;
+    for (const [i, j] of edges) {
+      let a = P[i], b = P[j], bad = false;
+      if (clip) {
+        if (a[2] < NEAR && b[2] < NEAR) { dropped++; continue; }
+        if (a[2] < NEAR) { const t = (NEAR - a[2]) / (b[2] - a[2]); a = a.map((v, k) => v + (b[k] - v) * t); cut++; }
+        else if (b[2] < NEAR) { const t = (NEAR - b[2]) / (a[2] - b[2]); b = b.map((v, k) => v + (a[k] - v) * t); cut++; }
+      } else if (a[2] <= 0 || b[2] <= 0) { bad = true; wild++; }
+      const pa = proj(a), pb = proj(b);
+      ctx.strokeStyle = bad ? '#e5484d' : C.b; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(pa[0], pa[1]); ctx.lineTo(pb[0], pb[1]); ctx.stroke();
+      drawn++;
+    }
+    ctx.restore();
+    ctx.fillStyle = C.ink;
+    ctx.fillText(clip ? `edges drawn ${drawn}, cut ${cut}, dropped ${dropped}` : `edges drawn ${drawn}, through the eye ${wild}`, L, H - 8);
+    ctx.fillStyle = wild ? '#e5484d' : C.soft;
+    if (!clip && wild) ctx.fillText('mirrored', R - 70, T + 16);
+  }
+  document.getElementById('cd').oninput = draw;
+  document.getElementById('cc').onchange = draw;
+  window.addEventListener('themechange', draw);
+  draw();
 })();
 </script>
 </body>

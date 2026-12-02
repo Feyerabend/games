@@ -12,16 +12,37 @@
 <h1>The road, row by row</h1>
 <p class="dek">Arcade racers of the 1980s showed a road winding over hills toward the horizon, with no polygons and almost no 3D maths. The road is a stack of rows, and a bend is a running sum.</p>
 
-<h2>A road is a stack of stripes</h2>
-<p>Seen from a car, a straight flat road is a triangle narrowing to the horizon. Each screen row below the horizon shows a slice of road at one distance: the lower the row, the nearer the slice and the wider it is. If you know the distance for each row, you know everything: how wide to draw the road, and which colour of stripe falls there, so that the stripes rush toward you at the car's speed.</p>
-<p>Arcade games from 1982 onward drew exactly that, row by row, often with help from hardware that could shift each row sideways and choose its colours as the picture was drawn. No triangle, no polygon, no depth sorting: just a loop over rows from the bottom of the screen to the horizon.</p>
+<h2>From posts to roads, 1974 to 1986</h2>
+<p>The first driving games looked down on the road from above. Taito's <em>Speed Race</em> of 1974, by Tomohiro Nishikado, who would later make <em>Space Invaders</em>, scrolled a road down the screen past the player's car. The view from the driver's seat came two years later with Atari's <em>Night Driver</em> (1976). It drew no road at all, only two rows of white posts at its edges. The posts grew as they came closer, and the car's bonnet was a picture fixed to the cabinet, not part of the screen. In the dark the eye fills in the rest.</p>
+<p>Colour roads came in the early 1980s. Sega's <em>Turbo</em> (1981) drew a road in colour whose scenery changed as you drove, from city to coast. Namco's <em>Pole Position</em> (1982) drew a real circuit, Fuji Speedway, with a qualifying lap, billboards and rivals that grew as you caught them. The road was a stack of horizontal rows, and the boards had hardware that could shift each row sideways while the beam drew it.</p>
+<p>At home the same idea had to run on far less. Activision's <em>Enduro</em> (1983) put a road on the Atari VCS by racing the beam, as in <a href="beam.html">Chapter 8</a>: the program set the road's edges again on every line, and the day passed into snow, fog and night. On the Commodore 64, Epyx's <em>Pitstop II</em> (1984) split the screen so that two players could race side by side.</p>
+<p>The peak of the method was Sega's <em>Out Run</em> (1986), designed by Yu Suzuki. The road rose and fell over hills and forked, so that each run took one of five routes to one of five endings. Its board scaled hundreds of sprites in hardware: trees, rocks, signs and cars, each drawn at whatever size its distance gave. Nothing in it was a polygon.</p>
+
+<h2>A distance for every row</h2>
+<p>Seen from a car, a straight flat road is a triangle narrowing to the horizon. Each screen row below the horizon shows a slice of road at one distance: the lower the row, the nearer the slice. If the eye is at height <i>h</i> over flat ground, a row <i>r</i> pixels below the horizon looks down at an angle that meets the ground at</p>
+<pre><code>z = h · F / r</code></pre>
+<p>where <i>F</i> sets the field of view, as in every perspective in this book. That gives one distance per row, which can be worked out once and kept in a table. From the distance comes everything else. The road's width on the screen is its real width times <i>F</i>/<i>z</i>, which is simply proportional to <i>r</i>. The colour of a row comes from which stripe falls at distance <i>z</i> plus the distance the car has driven, so the stripes rush toward you at the car's speed.</p>
+<p>A bend needs only one more number per row: shift the row sideways. A road that curves with a constant bend is pushed aside by an amount that grows with the square of the distance, so on the screen the shift grows with <i>z</i>. That is exactly what the row-scroll hardware of 1982 was for. The program wrote one offset per row, and the board drew the road a little to the side on every line. No triangle, no polygon, no depth sorting: just a loop over rows from the bottom of the screen to the horizon.</p>
+
+<figure>
+  <div class="box"><canvas id="rays"></canvas></div>
+  <div class="ctl">
+    <label>eye height <input type="range" id="yh" min="10" max="40" value="18"></label>
+    <label>row <input type="range" id="yr" min="1" max="160" value="40"></label>
+    <label>bend <input type="range" id="yb" min="-30" max="30" value="0"></label>
+    <label><input type="checkbox" id="ya"> mark rows that skip stripes</label>
+  </div>
+  <figcaption><b>Figure 13.1.</b> A distance for every row. On the left, the eye seen from the side: a ray through each screen row meets the ground at <i>z</i> = <i>h</i>·<i>F</i>/<i>r</i>. On the right, the rows that result, each coloured by the stripe at its distance. The <em>row</em> slider picks one row and follows its ray. Near the horizon a single row covers more road than one stripe, so the stripes there flicker as the car moves; <em>mark rows that skip stripes</em> shows where that starts. <em>Bend</em> shifts each row by an amount that grows with its distance.</figcaption>
+</figure>
+
+<p>The table has two weaknesses. Near the horizon a single row covers metres of road, more than a whole stripe, so the stripe it shows jumps from frame to frame and the far road shimmers. Arcade games hid this with haze, or by making the far stripes wider. And a hill changes the table itself: where the road rises, rows that used to show ground far away now show the slope close by, and where it falls away behind a crest, rows show nothing of it at all. Games did hills with the table by bending the rows up and down too, which works for gentle rises and fails at sharp crests.</p>
 
 <h2>One division per segment</h2>
-<p>Serpentin uses the version that most later hobby versions use. Instead of computing a distance for each row, the road is cut into <em>segments</em> of equal length, 4 metres each, and only the boundaries between segments are projected. A boundary at distance <i>z</i>, sideways offset <i>x</i> and height <i>y</i> relative to the camera lands on the screen at</p>
+<p>Serpentin turns the method inside out, as most later hobby versions do. Instead of asking what distance each row shows, it cuts the road into <em>segments</em> of equal length, 4 metres each, and asks where on the screen each boundary between segments lands. A boundary at distance <i>z</i>, sideways offset <i>x</i> and height <i>y</i> relative to the camera lands at</p>
 <pre><code>screen x = W/2 + x · F / z
 screen y = horizon − y · F / z
 road half-width on screen = w · F / z</code></pre>
-<p>That is one division per segment, shared by all three. Between two projected boundaries the road is filled as horizontal runs: grass, kerb, tarmac, kerb, grass. Every few segments the shades alternate, and those are the stripes. Near segments cover many rows. Far ones cover one row or none, and can be skipped.</p>
+<p>That is one division per segment, shared by all three. Between two projected boundaries the road is filled as horizontal runs: grass, kerb, tarmac, kerb, grass. Every few segments the shades alternate, and those are the stripes. Near segments cover many rows. Far ones cover one row or none, and can be skipped. Hills are now no harder than bends: a boundary simply has a height.</p>
 
 <figure>
   <div class="box"><canvas id="road"></canvas></div>
@@ -31,7 +52,7 @@ road half-width on screen = w · F / z</code></pre>
     <label><input type="checkbox" id="rseg"> colour segments</label>
     <label><input type="checkbox" id="rhid"> show hidden</label>
   </div>
-  <figcaption><b>Figure 13.1.</b> A road drawn segment by segment, with no polygons. The bend slider sets how much each segment turns, and the hill slider adds a crest ahead. <em>Colour segments</em> gives each segment its own colour, so you can see near segments taking many rows and far ones a single row. <em>Show hidden</em> outlines the segments that a single number, the highest row drawn so far, rejected because they lie behind the crest.</figcaption>
+  <figcaption><b>Figure 13.2.</b> A road drawn segment by segment, with no polygons. The bend slider sets how much each segment turns, and the hill slider adds a crest ahead. <em>Colour segments</em> gives each segment its own colour, so you can see near segments taking many rows and far ones a single row. <em>Show hidden</em> outlines the segments that a single number, the highest row drawn so far, rejected because they lie behind the crest.</figcaption>
 </figure>
 
 <h2>Bends from two running sums</h2>
@@ -41,12 +62,12 @@ for each segment, near to far:
     dx += segment.turn
     x  += dx
     project the boundary at (x, z)</code></pre>
-<p>Summing twice turns a constant turn into a parabola, which is close enough to a circle for anything seen at a shallow angle. It is a small-angle approximation, like the ship rotation in <a href="lines.html">Chapter 11</a>. Seen from far off, a hairpin comes out a little wrong, as it did in the arcade, and nobody minds.</p>
+<p>Summing twice turns a constant turn into a parabola, which is close enough to a circle for anything seen at a shallow angle. It is a small-angle approximation, like the ship rotation in <a href="lines.html">Chapter 11</a>. Seen from far off, a hairpin comes out a little wrong, as it did in the arcade, and nobody minds. It is also the same parabola as the row shift of Figure 13.1, reached from the other side.</p>
 <p>The background works the other way round. Mountains and clouds are infinitely far away, so the car's movement does not shift them, only its heading. They scroll sideways as the road turns, one pixel per 1/<i>F</i> of a radian, and repeat after a full circle.</p>
 
 <h2>Hills, and a depth buffer of one number</h2>
 <p>Hills add a height to each boundary, and with it a problem: a crest hides the road behind it. In general hiding things needs sorting or a depth buffer per pixel. Here one number does it. Draw the road from the nearest segment outward, and remember <code>maxy</code>, the highest screen row covered so far. A farther segment whose top edge is still below <code>maxy</code> is behind the brow, so skip it. A segment that reaches above <code>maxy</code> is drawn only from <code>maxy</code> up. Because the road is drawn near to far, every pixel is drawn once at most.</p>
-<p>Trees, signs and other cars are drawn afterwards, from far to near, each scaled by <i>F</i>/<i>z</i> (in fixed point, <a href="small.html">Chapter 10</a>). Each is clipped at the <code>maxy</code> value that applied where it stands, so a car ahead sinks behind a crest and comes back up on the other side.</p>
+<p>Trees, signs and other cars are drawn afterwards, from far to near, each scaled by <i>F</i>/<i>z</i> (in fixed point, <a href="small.html">Chapter 10</a>). Each is clipped at the <code>maxy</code> value that applied where it stands, so a car ahead sinks behind a crest and comes back up on the other side. Drawing far to near is the painter's order, which <a href="isometric.html">Chapter 16</a> takes up for a whole city.</p>
 
 <h2>The car in the road's own frame</h2>
 <p>Since the world is drawn relative to the road, it is natural to simulate the car in the road's terms too. Serpentin keeps the car as its distance along the road <i>s</i>, its distance to the right of the centre line <i>x</i>, and the angle φ between its path and the road:</p>
@@ -55,8 +76,31 @@ dφ/dt = ω − κ · ds/dt             the road turns under the car
 dx/dt = v · sin φ</code></pre>
 <p>Here κ is the road's curvature and ω is how fast the car itself turns. Nothing pushes the car outward in a bend. The road turns under the car, and unless the tyres turn the car to match, it drifts to the outside on its own. That is what a bend feels like, and it comes out of the geometry for free. When the tyres cannot give enough sideways grip, the car slides. When a crest curves away faster than gravity can pull the car down, the car leaves the road and flies until the road comes back up to meet it.</p>
 
+<h2>Rivals that read the road</h2>
+<p>A rival car does not need to see. The whole road is known in advance, so each segment can be given a speed the rivals should have there, worked out once when the road is made. Serpentin does it in three passes over the segments.</p>
+<p>First, a limit for each segment on its own. In a bend, the sideways pull is <i>v</i>²κ, and it may not exceed the grip of the tyres, so <i>v</i> ≤ √(grip/κ). Over a crest the road curves down, and if <i>v</i>² times that curvature is more than gravity, the car takes off, so there is a limit there too. On a straight the only limit is the top speed.</p>
+<p>Those limits cannot be driven as they are: a car cannot drop from top speed to a hairpin's speed in one segment. So the second pass runs <em>backwards</em> from the end of the lap. Each segment's speed is lowered to what still lets the car brake down to the next segment's speed over one segment's length, <i>v</i>² ≤ <i>v</i><sub>next</sub>² + 2·<i>b</i>·<i>L</i>. The third pass runs forwards and does the same for accelerating out of a bend, with less force at high speed and the air pushing back. The lap is a loop, so its start depends on its end, and both passes run twice round.</p>
+<pre><code>for each segment, last to first:      brake in time
+    v[i] = min(v[i], sqrt(v[i+1]² + 2·brake·L))
+for each segment, first to last:      accelerate as the engine can
+    v[i+1] = min(v[i+1], sqrt(v[i]² + 2·accel(v[i])·L))</code></pre>
+<p>What remains is the fastest a car can drive the road while obeying the tyres, the brakes and the engine. The rivals follow it with a little error of their own, each slightly slower or braver than the next. A line across the road is planned in the same spirit: toward the inside of whatever turning lies just ahead, smoothed so it does not jerk. The same method, under names like <em>speed profile</em> or <em>forward–backward pass</em>, plans the speed of trains, robots and machine tools.</p>
+
+<figure>
+  <div class="box"><canvas id="plan"></canvas></div>
+  <div class="ctl">
+    <label><input type="checkbox" id="pb" checked> brake backwards</label>
+    <label><input type="checkbox" id="pa" checked> accelerate forwards</label>
+    <button type="button" id="pn">new road</button>
+  </div>
+  <figcaption><b>Figure 13.3.</b> A rival's speed plan for one lap. Below, how sharply the road turns in each segment. Above, in grey, the limit each bend sets on its own. The backward pass adds braking before each bend, and the forward pass the slow climb back to speed after it. The dot drives the finished plan.</figcaption>
+</figure>
+
 <h2>Laps as bytes</h2>
 <p>With the physics at a fixed 120 ticks a second (<a href="small.html">Chapter 10</a>), a lap is a starting state and one byte per tick: the four keys, one bit each. Playing the bytes back through the same code drives the same lap to the last bit. That is how Serpentin's ghost works, and a 70-second lap fits in about 9 KB. Ghost cars are an idea from the 1990s, but the method is pure 1980s: store the inputs, not the result.</p>
+
+<h2>After</h2>
+<p>Polygons took over the arcades with Sega's <em>Virtua Racing</em> in 1992, again by Yu Suzuki, and on the home consoles soon after. The road drawn row by row lived on wherever the hardware was small: on handheld consoles through the 1990s, and later in games that chose the look on purpose. The method was never written up in its own time. What hobbyists know of it was pieced together afterwards, much of it on one long web page by Louis Gorenfeld, listed in the sources.</p>
 
 <div class="play"><b>SERPENTIN</b><span>Views in the game colour the segments, mark what the hills hide and paint the rivals' speed plan on the road.</span><a class="go" href="../serpentin/">play ▸</a></div>
 </main>
@@ -128,6 +172,165 @@ dx/dt = v · sin φ</code></pre>
     ctx.fillText(`segments ${N}, hidden behind the crest ${hidden.length}`, 10, 18);
     if (showHid) ctx.fillText('maxy', 10, maxy - 4);
   }
+  requestAnimationFrame(frame);
+})();
+</script>
+<script>
+(function () {
+  // Figure 13.1: a distance for every row
+  const cv = document.getElementById('rays'), W = 640, H = 300;
+  const ctx = figCanvas(cv, W, H);
+  const F = 400, L = 2, GY = 250, EX = 30, XS = 2, VS = 45, SCR = 14;
+  const RX = 336, RW = 296, HY = 70, ROWS = 160;
+  let pos = 0, last = 0;
+  const v = id => +document.getElementById(id).value;
+  function frame(t) {
+    const dt = last ? Math.min(0.05, (t - last) / 1000) : 0; last = t;
+    pos += dt * 18;
+    draw();
+    requestAnimationFrame(frame);
+  }
+  function draw() {
+    const C = figColors();
+    const h = v('yh') / 10, sel = v('yr'), bend = v('yb') / 30, alias = document.getElementById('ya').checked;
+    const zOf = r => h * F / r;
+    const stripe = z => Math.floor((z + pos) / L) & 1;
+    const firstClean = Math.ceil(Math.sqrt(h * F / L));   // rows above this skip stripes
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+    ctx.font = '12px ui-monospace, Menlo, monospace';
+
+    // ---- left: the eye from the side
+    const ey = GY - h * VS;
+    for (let x = EX; x < 312; x++) {
+      const z = (x - EX) / XS;
+      ctx.fillStyle = stripe(z) ? C.soft : C.rule; ctx.fillRect(x, GY, 1, 7);
+    }
+    ctx.strokeStyle = C.faint; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(EX + SCR, ey); ctx.lineTo(EX + SCR, GY); ctx.stroke();
+    ctx.fillStyle = C.soft; ctx.fillText('screen', EX + SCR + 4, ey + 4);
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, 312, H); ctx.clip();
+    for (let r = 1; r <= ROWS; r++) {
+      const z = zOf(r), gx = EX + z * XS;
+      const bad = alias && r < firstClean;
+      if (r !== sel && r % 8 !== 0 && !bad) continue;
+      ctx.strokeStyle = r === sel ? C.a : bad ? '#e5484d' : C.faint;
+      ctx.lineWidth = r === sel ? 2 : 1; ctx.globalAlpha = r === sel ? 1 : 0.6;
+      ctx.beginPath(); ctx.moveTo(EX, ey); ctx.lineTo(gx, GY); ctx.stroke();
+    }
+    ctx.restore(); ctx.globalAlpha = 1;
+    ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(EX, ey, 4, 0, 7); ctx.fill();
+    ctx.strokeStyle = C.ink; ctx.beginPath(); ctx.moveTo(EX - 8, ey); ctx.lineTo(EX - 8, GY); ctx.stroke();
+    ctx.fillStyle = C.ink; ctx.fillText(`h = ${h.toFixed(1)} m`, EX - 12, ey - 12);
+    const zs = zOf(sel);
+    ctx.fillStyle = C.a;
+    ctx.fillText(zs * XS + EX < 312 ? `z = ${zs.toFixed(1)} m` : `z = ${zs.toFixed(0)} m →`, Math.max(EX, Math.min(EX + zs * XS - 30, 230)), GY + 26);
+    ctx.fillStyle = C.soft; ctx.fillText('the eye, from the side', EX, 20);
+
+    // ---- right: the rows
+    ctx.fillStyle = C.soft; ctx.fillText('the rows below the horizon', RX, 20);
+    ctx.save(); ctx.beginPath(); ctx.rect(RX, HY, RW, ROWS); ctx.clip();
+    for (let r = 1; r <= ROWS; r++) {
+      const z = zOf(r), y = HY + r - 1, s = stripe(z);
+      ctx.fillStyle = s ? C.c : C.rule; ctx.globalAlpha = s ? 0.35 : 0.8; ctx.fillRect(RX, y, RW, 1); ctx.globalAlpha = 1;
+      const hw = r / h, cx = RX + RW / 2 + bend * z * 0.6;
+      ctx.fillStyle = s ? C.faint : C.soft; ctx.fillRect(cx - hw * 1.12, y, hw * 2.24, 1);
+      ctx.fillStyle = s ? C.soft : C.faint; ctx.fillRect(cx - hw, y, hw * 2, 1);
+      if (s) { ctx.fillStyle = C.bg; ctx.fillRect(cx - hw * 0.03, y, hw * 0.06, 1); }
+    }
+    ctx.restore();
+    ctx.strokeStyle = C.ink; ctx.beginPath(); ctx.moveTo(RX, HY - 0.5); ctx.lineTo(RX + RW, HY - 0.5); ctx.stroke();
+    ctx.fillStyle = C.soft; ctx.fillText('horizon', RX + 2, HY - 5);
+    if (alias) {
+      ctx.fillStyle = '#e5484d'; ctx.fillRect(RX + RW + 2, HY, 4, firstClean - 1);
+      ctx.fillText(`rows 1–${firstClean - 1} skip stripes`, RX + RW - 150, HY + ROWS + 34);
+    }
+    ctx.strokeStyle = C.a; ctx.lineWidth = 2;
+    ctx.strokeRect(RX - 1, HY + sel - 1.5, RW + 2, 2);
+    ctx.fillStyle = C.a;
+    ctx.fillText(`row ${sel}: z = ${h.toFixed(1)} · ${F} / ${sel} = ${zs.toFixed(1)} m`, RX, HY + ROWS + 18);
+    ctx.lineWidth = 1;
+  }
+  requestAnimationFrame(frame);
+})();
+
+(function () {
+  // Figure 13.3: a rival's speed plan
+  const cv = document.getElementById('plan'), W = 640, H = 300;
+  const ctx = figCanvas(cv, W, H);
+  const N = 200, L = 10, GRIP = 10, BRAKE = 8, VTOP = 76, DRAG = 0.0003;
+  const X0 = 44, X1 = 624, Y0 = 28, Y1 = 196, KY = 250;
+  let seed = 1986, kap = [], lim = [], vb = [], va = [], s = 0, last = 0;
+  const accel = v => Math.max(Math.min(6.5, 150 / Math.max(v, 1)) - DRAG * v * v, 0.2);
+  const w = i => (i + N) % N;
+  function make() {
+    const rnd = figRng(seed);
+    kap = new Array(N).fill(0);
+    for (let b = 0; b < 7; b++) {
+      const c = Math.floor(rnd() * N), half = 5 + Math.floor(rnd() * 14);
+      const k = (rnd() < 0.5 ? -1 : 1) / (20 + rnd() * 140);
+      for (let j = -half; j <= half; j++) { const t = Math.cos(j / half * Math.PI / 2); kap[w(c + j)] += k * t * t; }
+    }
+    lim = kap.map(k => Math.min(VTOP, Math.abs(k) > 1e-5 ? Math.sqrt(GRIP / Math.abs(k)) : VTOP));
+    plan();
+  }
+  function plan() {
+    const pb = document.getElementById('pb').checked, pa = document.getElementById('pa').checked;
+    vb = lim.slice();
+    if (pb) for (let round = 0; round < 2; round++)
+      for (let i = N - 1; i >= 0; i--) vb[i] = Math.min(vb[i], Math.sqrt(vb[w(i + 1)] ** 2 + 2 * BRAKE * L));
+    va = vb.slice();
+    if (pa) for (let round = 0; round < 2; round++)
+      for (let i = 0; i < N; i++) { const n = w(i + 1); va[n] = Math.min(va[n], Math.sqrt(va[i] ** 2 + 2 * accel(va[i]) * L)); }
+  }
+  document.getElementById('pb').onchange = plan;
+  document.getElementById('pa').onchange = plan;
+  document.getElementById('pn').onclick = () => { seed = (seed * 7919 + 13) >>> 0; make(); };
+  const px = i => X0 + (X1 - X0) * i / N;
+  const py = v => Y1 - (Y1 - Y0) * Math.min(v * 3.6, 300) / 300;
+  function line(a, col, lw, dash) {
+    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash(dash || []);
+    ctx.beginPath(); a.forEach((v, i) => { if (i) ctx.lineTo(px(i), py(v)); else ctx.moveTo(px(i), py(v)); }); ctx.lineTo(px(N), py(a[0])); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  function frame(t) {
+    const dt = last ? Math.min(0.05, (t - last) / 1000) : 0; last = t;
+    const i = Math.floor(s / L) % N;
+    s = (s + va[i] * dt * 4) % (N * L);   // four times real speed
+    draw();
+    requestAnimationFrame(frame);
+  }
+  function draw() {
+    const C = figColors();
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+    ctx.font = '12px ui-monospace, Menlo, monospace';
+    ctx.strokeStyle = C.rule; ctx.lineWidth = 1; ctx.fillStyle = C.soft;
+    for (let k = 0; k <= 300; k += 100) {
+      ctx.beginPath(); ctx.moveTo(X0, py(k / 3.6) + .5); ctx.lineTo(X1, py(k / 3.6) + .5); ctx.stroke();
+      ctx.fillText(String(k), 8, py(k / 3.6) + 4);
+    }
+    ctx.fillText('km/h', 8, 16);
+    // curvature
+    ctx.fillText('turn', 8, KY + 4);
+    ctx.beginPath(); ctx.moveTo(X0, KY + .5); ctx.lineTo(X1, KY + .5); ctx.stroke();
+    for (let i = 0; i < N; i++) {
+      const k = kap[i] * 1400;
+      ctx.fillStyle = k < 0 ? C.b : C.d;
+      ctx.fillRect(px(i), Math.min(KY, KY - k), Math.max(1, px(1) - px(0) - 0.5), Math.abs(k));
+    }
+    line(lim, C.faint, 1.5);
+    if (document.getElementById('pb').checked && document.getElementById('pa').checked) line(vb, C.c, 1.2, [4, 3]);
+    line(va, C.a, 2.2);
+    // the car
+    const i = Math.floor(s / L) % N, f = s / L - Math.floor(s / L);
+    const v = va[i] + (va[w(i + 1)] - va[i]) * f;
+    ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(px(s / L), py(v), 5, 0, 7); ctx.fill();
+    let lap = 0; for (let j = 0; j < N; j++) lap += L / ((va[j] + va[w(j + 1)]) / 2);
+    ctx.fillStyle = C.ink;
+    ctx.fillText(`${(v * 3.6).toFixed(0)} km/h`, Math.min(px(s / L) + 9, X1 - 60), py(v) - 8);
+    ctx.fillText(`lap of ${N * L} m: ${lap.toFixed(1)} s`, X1 - 170, H - 10);
+    ctx.fillStyle = C.soft; ctx.fillText('grey: each bend alone · dashed: braking only', X0, H - 10);
+  }
+  make();
   requestAnimationFrame(frame);
 })();
 </script>
