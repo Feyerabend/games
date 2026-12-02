@@ -13,7 +13,8 @@ methods are the inheritance, while the names, shapes and rules are new.
 | [Taklopp](taklopp/) | smooth-scrolling platformer: a ring of tiles in video memory where only the new column is painted, fine scroll, parallax and a dithered sky, palette cycling; sub-pixel physics with buffered jumps and coyote time; streets proven finishable by a search | C → WebAssembly |
 | [Stollgång](stollgang/) | roguelike: BSP rooms and cellular-automaton caves shown stage by stage, recursive shadowcasting, Dijkstra maps for chasing, fleeing and exploring | C → WebAssembly |
 
-[`index.html`](index.html) opens a book about the decade, in [`book/`](book/):
+[`https://feyerabend.github.io/games/index.html`](https://feyerabend.github.io/games/index.html)
+opens a book about the decade, in [`book/`](book/):
 five chapters of history (before, the machines, society, Sweden, after),
 six on the technology, with figures to play with, and a timeline. It
 opens from disk like the games.
