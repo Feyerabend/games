@@ -7,6 +7,7 @@ methods are the inheritance, while the names, shapes and rules are new.
 | game | technique | written in |
 | --- | --- | --- |
 | [Grind](grind/) | a ball game with no program: the board of logic chips simulated one pixel clock at a time; a ball made of two counters' coincidence, motion as a count run short once a frame, bounces as flip-flops, paddles as timers, seven-segment digits from beam-counter gates | C → WebAssembly |
+| [Snöborg](snoborg/) | a processor and a picture memory: an invented 1970s arcade board with a 1-bit bitmap, a hardware shift register and two interrupts a frame; snow, walls and craters kept only as bits and read back for collisions; the shifter against software shifting and pre-shifted tables | C → WebAssembly |
 | [Schakt](schakt/) | racing the beam: an invented machine with 128 bytes of RAM and no picture memory; the video chip simulated one colour clock at a time and the program charged cycle by cycle; an asymmetric playfield rewritten mid-line, a kernel in two copies for double buffering, one sprite repositioned for four zones | C → WebAssembly |
 | [Bogser](bogser/) | the vector beam: a display list of beam moves run by an invented vector generator, symbols as ROM subroutines, beam time against a 60 Hz refresh, phosphor that glows and fades; orbits under gravity and a towed chain of pods | C → WebAssembly |
 | [Trådrymd](tradrymd/) | wireframe 3D: hidden lines by back-face culling, orientation without trigonometry, near-plane clipping, a 3-torus sector from one seed | C → WebAssembly |
@@ -19,7 +20,7 @@ methods are the inheritance, while the names, shapes and rules are new.
 [`https://feyerabend.github.io/games/index.html`](https://feyerabend.github.io/games/index.html)
 opens a book about the decade, in [`book/`](book/):
 five chapters of history (before, the machines, society, Sweden, after),
-six on the technology, with figures to play with, and a timeline. It
+ten on the technology, with figures to play with, and a timeline. It
 opens from disk like the games.
 
 Every game opens by double-clicking its `index.html`; the compiled module
