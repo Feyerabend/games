@@ -169,9 +169,12 @@
     const C = figColors(), d = +document.getElementById('sd').value, all = document.getElementById('sall').checked;
     const m = SEGS[d], cols = COLS(), S = 8.4, OX = 20, OY = 14;
     ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+    // The cell is a piece of a dark screen, whatever the page's colours, so
+    // the lit dots always read as light on black.
+    ctx.fillStyle = '#050608'; ctx.fillRect(OX - 6, OY - 6, 16 * S + 11, 32 * S + 11);
     for (let y = 0; y < 32; y++) for (let x = 0; x < 16; x++) {
       const a = at(x, y), on = (a & m) !== 0;
-      ctx.fillStyle = on ? '#f4f6fa' : '#0b0c10';
+      ctx.fillStyle = on ? '#fbf7ea' : '#1a1c22';
       ctx.fillRect(OX + x * S, OY + y * S, S - 1, S - 1);
       if (all && a && !on) {
         const k = Math.log2(a & -a);
@@ -184,7 +187,7 @@
     ctx.fillText('segments lit: ' + [...NAMES].filter((_, i) => m >> i & 1).join(' '), X, OY + 38);
     RULES.forEach((r, i) => {
       const on = m >> i & 1;
-      ctx.fillStyle = on ? C.ink : C.faint;
+      ctx.fillStyle = on ? C.ink : C.soft;
       ctx.fillText((on ? '● ' : '○ ') + r, X, OY + 76 + i * 26);
     });
   }
