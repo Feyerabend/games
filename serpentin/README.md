@@ -166,7 +166,7 @@ scaled with the same numbers. By 1986 the road rose and fell over hills
 that hid what lay beyond, and ran through changing scenery. No polygons
 were involved. Serpentin draws its road that way; racing a ghost of your
 own best lap is a later idea, from the 1990s. The
-[book](../index.html) at the top of the collection tells the longer story.
+[book](https://feyerabend.github.io/games/) (in a local copy, [`../index.html`](../index.html)) at the top of the collection tells the longer story.
 
 ## Files
 

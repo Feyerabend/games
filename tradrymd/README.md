@@ -115,7 +115,7 @@ the living room, turned its ships with small-angle steps instead of sine
 tables, and unfolded eight galaxies from a few seed numbers rather than
 storing them. Trådrymd takes those three ideas (lines, normals, a seed)
 and none of the ships, rules or worlds. The
-[book](../index.html) at the top of the collection tells the longer story.
+[book](https://feyerabend.github.io/games/) (in a local copy, [`../index.html`](../index.html)) at the top of the collection tells the longer story.
 
 ## Files
 

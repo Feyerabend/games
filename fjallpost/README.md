@@ -187,7 +187,7 @@ mid-80s. By 1985 flying games on 8-bit home computers were flying
 through fractal mountains computed as they went. Drawing a landscape as a
 height field, one screen column at a time, became famous in the early
 1990s; Fjällpost pairs it with the 1980s terrain. The
-[book](../index.html) at the top of the collection tells the longer story.
+[book](https://feyerabend.github.io/games/) (in a local copy, [`../index.html`](../index.html)) at the top of the collection tells the longer story.
 
 ## Files
 

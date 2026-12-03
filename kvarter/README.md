@@ -137,7 +137,7 @@ zone land, lay roads and power lines, and a city grows or decays by rules
 of its own, month by month. Kvarter puts the two together, and draws its
 isometric world with a software rasterizer rather than pre-drawn tiles,
 which machines of the time could not afford. The
-[book](../index.html) at the top of the collection tells the longer story.
+[book](https://feyerabend.github.io/games/) (in a local copy, [`../index.html`](../index.html)) at the top of the collection tells the longer story.
 
 ## Files
 

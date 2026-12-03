@@ -164,7 +164,7 @@ with momentum and jumps whose height you control. The forgiving touches
 works) were later given names: the jump buffer and coyote time. Taklopp
 has no tile hardware, so it builds the ring in memory and reads the
 picture out of it the same way. The
-[book](../index.html) at the top of the collection tells the longer story.
+[book](https://feyerabend.github.io/games/) (in a local copy, [`../index.html`](../index.html)) at the top of the collection tells the longer story.
 
 ## Files
 

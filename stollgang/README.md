@@ -145,7 +145,7 @@ put rooms in a 3 × 3 grid. The methods used here came later, out of the
 genre's long tail: BSP splitting and cave automata for levels,
 shadowcasting for sight (described around 2001), and Dijkstra maps for
 movement (popularised around 2010). The
-[book](../index.html) at the top of the collection tells the longer story.
+[book](https://feyerabend.github.io/games/) (in a local copy, [`../index.html`](../index.html)) at the top of the collection tells the longer story.
 
 ## Files
 

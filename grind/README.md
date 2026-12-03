@@ -76,5 +76,5 @@ works from disk) and `test_core`; `make test` runs 148 checks.
 
 ## History
 
-The [book](../index.html) at the top of the collection has the history, and
+The [book](https://feyerabend.github.io/games/) (in a local copy, [`../index.html`](../index.html)) at the top of the collection has the history, and
 the method of each game in its own chapter.
