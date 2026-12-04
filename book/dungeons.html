@@ -134,7 +134,7 @@
   }
   const CAPS = {
     bsp: ['The whole level, one rectangle.', 'Split once, across the longer side.', 'Each half split again.', 'Three levels of splits.', 'Four: the leaves are nearly room-sized.', 'A room inside each leaf, smaller than the leaf.', 'Every split bridged by a corridor: all rooms connected by construction.'],
-    cave: ['Random noise: about 45% rock.', 'One pass of the rule: rock if 5 of 9 are rock.', 'Two passes.', 'Three passes: the noise is clumping.', 'Four passes.', 'Five passes: smooth caverns, some sealed off.', 'Flood fill: each colour is a separate cave. Specks are filled, and the others are tunnelled (marked) to the largest.'],
+    cave: ['Random noise: about 45% rock.', 'One pass of the rule: rock if 5 of 9 are rock.', 'Two passes.', 'Three passes: the noise is clumping.', 'Four passes.', 'Five passes: smooth caverns, some sealed off.', 'Flood fill: a colour per cave. Specks are filled, the rest tunnelled (marked) to the largest.'],
   };
   function drawGen() {
     const C = figColors(), kind = document.querySelector('input[name=gk]:checked').value, st = +document.getElementById('gs').value;
@@ -161,7 +161,21 @@
   document.getElementById('gs').oninput = drawGen;
   document.getElementById('gn').onclick = () => { seed++; drawGen(); };
   addEventListener('themechange', drawGen);
+  // Keep room for the longest caption, so the figure does not grow when its
+  // text changes. In a book with fixed pages a taller figure would move to
+  // the next column, off the page.
+  function reserveCaption() {
+    const cap = document.getElementById('gcap'), fc = cap.parentNode, keep = cap.textContent;
+    fc.style.minHeight = '';
+    let tallest = 0;
+    for (const k in CAPS) for (const t of CAPS[k]) { cap.textContent = t; tallest = Math.max(tallest, fc.offsetHeight); }
+    cap.textContent = keep;
+    fc.style.minHeight = tallest + 'px';
+  }
   drawGen();
+  reserveCaption();
+  if (document.fonts) document.fonts.ready.then(reserveCaption);
+  addEventListener('resize', reserveCaption);
 
   // ---------- figure 8.2: shadowcasting and Dijkstra maps ----------
   const MAP = [
