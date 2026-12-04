@@ -22,7 +22,8 @@ All ten are written in C and compiled to WebAssembly.
 opens *Small Machines*, the book about where these methods came from, in [`book/`](book/):
 five chapters of history (before, the machines, society, Sweden, after),
 ten on the technology, with figures to play with, and a timeline. It
-opens from disk like the games.
+opens from disk like the games. Also there is a EPUB version which contains
+the same samples throughout, but not the games themselves: [`EPUB`](games-book.epub).
 
 Every game opens by double-clicking its `index.html`; the compiled module
 is checked in. `make` in a game's folder rebuilds it and the native tests.
