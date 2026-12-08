@@ -24,7 +24,7 @@ five chapters of history (before, the machines, society, Sweden, after),
 ten on the technology, with figures to play with, and a timeline. It
 opens from disk like the games. Also there is a [`EPUB`](games-book.epub) version which contains
 the same samples throughout, but not the games themselves.
-En version som passar [`Apple Books`](small-machines.epub).
+One version especially for [`Apple Books`](small-machines.epub).
 
 Every game opens by double-clicking its `index.html`; the compiled module
 is checked in. `make` in a game's folder rebuilds it and the native tests.
